@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parking Assistant | Simulation</title>
+<meta name="description" content="An interactive parking simulation: classic computer vision finds a free space, a minimum-step planner works out the moves, and the dashboard shows one instruction at a time.">
+<meta name="color-scheme" content="dark">
+<!-- The loading screen's styles inline, ahead of everything: the frame is dark from its first
+     paint (no white flash in the page around it) and the cover is up before any script runs. -->
+<style>
+html,body{background:#0c0e11}
+#boot{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 45%,#1a1d22 0%,#0c0e11 70%);
+  color:#c9ccd1;font:500 14px/1.2 "Inter","Segoe UI",system-ui,sans-serif;letter-spacing:.4px;transition:opacity .6s ease,visibility 0s linear .6s}
+#boot.done{opacity:0;visibility:hidden;pointer-events:none}
+#boot .bw{display:flex;flex-direction:column;align-items:center;gap:16px}
+#boot svg{width:min(120px,26vmin);height:auto;filter:drop-shadow(0 6px 14px rgba(0,0,0,.5))}
+/* the dots: ".", "..", "...", again; opacity steps, which the compositor draws, so they keep going
+   while the page is busy building the street */
+#boot .dots{display:inline-block;width:1.2em;text-align:left}
+#boot .dots i{font-style:normal}
+#boot .dots i:nth-child(2){animation:bootdot2 1.2s steps(1,end) infinite}
+#boot .dots i:nth-child(3){animation:bootdot3 1.2s steps(1,end) infinite}
+@keyframes bootdot2{0%{opacity:0}33.33%{opacity:1}100%{opacity:1}}
+@keyframes bootdot3{0%{opacity:0}66.67%{opacity:1}100%{opacity:1}}
+/* Reduced motion (also what Windows reports with animation effects off): the wheel does not turn,
+   it breathes (opacity only), and the dots keep stepping, so the screen still reads as loading */
+@keyframes bootpulse{0%,100%{opacity:.45}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){#boot svg{animation:bootpulse 1.6s ease-in-out infinite}}
+</style>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="app.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<!-- three.js is the largest download: let it start while the page parses, instead of after
+     app.js has run. The URLs are the ones the import map resolves to. -->
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/objects/Sky.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/geometries/RoundedBoxGeometry.js" crossorigin>
+</head>
+<body>
+<!-- the loading screen: the car's steering wheel (red rim, the heart on the hub); app.js fades it
+     out once the street is built, its shaders compiled and the first frames drawn -->
+<div id="boot" role="status" aria-live="polite"><div class="bw">
+  <svg viewBox="-60 -60 120 120" aria-hidden="true">
+    <defs>
+      <radialGradient id="bootRim" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="52.5">
+        <stop offset="75%" stop-color="#1d1e20"/>
+        <stop offset="87%" stop-color="#292a2c"/>
+        <stop offset="88%" stop-color="#7a1f2b"/>
+        <stop offset="94%" stop-color="#a23343"/>
+        <stop offset="100%" stop-color="#51131d"/>
+      </radialGradient>
+    </defs>
+    <circle r="46" fill="none" stroke="url(#bootRim)" stroke-width="13"/>
+    <path d="M-3.45 -45.87A46 46 0 0 1 3.45 -45.87" fill="none" stroke="#e8890c" stroke-width="14.2"/>
+    <path d="M-41 0H41" stroke="#2a2c30" stroke-width="11.4" stroke-linecap="round"/>
+    <path d="M0 0V41" stroke="#2a2c30" stroke-width="12.4" stroke-linecap="round"/>
+    <rect x="-18.7" y="-14" width="37.4" height="28" rx="8" fill="#1d1e20" stroke="#303236" stroke-width="2"/>
+    <path d="M0 -3.1C-.62 -7.4-7.7 -8-7.7 -1.85C-7.7 2.15-1.85 4.62 0 7.08C1.85 4.62 7.7 2.15 7.7 -1.85C7.7 -8 .62 -7.4 0 -3.1Z" transform="translate(0,-1)" fill="#7a1f2b"/>
+  </svg>
+  <span>Loading<b class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></b></span>
+</div></div>
+<script>
+  // The wheel turns with the loading: two full turns from the first paint to the demo. Each stage
+  // app.js reaches (bootStage) sends the wheel on toward the next stage's mark over about the time
+  // that stage usually takes; arriving early, it carries on from where it is. The turn is a CSS
+  // transition, drawn by the compositor, so it keeps going while the main thread is busy.
+  window.bootStage = (function () {
+    var svg = document.querySelector('#boot svg'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // [where the wheel heads (share of the two turns), over how many seconds]: three.js loading,
+    // the street being built, the shaders compiling, done
+    var plan = [[0.35, 3], [0.6, 1.5], [0.88, 2.5], [1, 0.45]], at = -1;
+    return function (i) {
+      if (!svg || still || i <= at || !plan[i]) return;
+      at = i;
+      svg.style.transition = 'transform ' + plan[i][1] + 's ' + (i === plan.length - 1 ? 'ease-out' : 'linear');
+      svg.style.transform = 'rotate(' + Math.round(720 * plan[i][0]) + 'deg)';
+    };
+  })();
+  document.querySelector('#boot svg').getBoundingClientRect();     // the start angle is set, so the first turn animates
+  window.bootStage(0);
+</script>
+<script>document.body.className = /[?&]explore/.test(location.search) ? 'demo explore' : /[?&]workbench/.test(location.search) ? 'lab' : 'demo';</script>
+<div id="simroot">
+  <div class="err" id="err" role="alert"></div>
+  <div class="tool lab-only">
+    <select id="scen" title="1 / 2">
+      <option value="perpendicular">Perpendicular bays</option>
+      <option value="parallel">Parallel kerbside</option>
+    </select>
+    <select id="sense" title="P cycles: what the parking space is found from">
+      <option value="camera">Sensor: camera (classic CV)</option>
+      <option value="camultra">Sensor: camera + ultrasonic</option>
+      <option value="ultra">Sensor: ultrasonic only</option>
+      <option value="depth">Sensor: depth camera</option>
+      <option value="lidar">Sensor: LiDAR</option>
+      <option value="exact">Sensor: exact (simulator)</option>
+    </select>
+    <select id="nose" title="Which end goes into the space first">
+      <option value="0">Back in</option>
+      <option value="1">Nose in</option>
+    </select>
+    <span class="sep"></span>
+    <button id="play" class="primary" title="Space">Play</button>
+    <button id="reset" title="R">Reset</button>
+    <button id="newstart" title="N: new random car, start and neighbours">New</button>
+    <button id="manual" title="M: drive the car yourself with the keyboard">You drive</button>
+    <span class="sep"></span>
+    <span class="lbl">Start</span>
+    <button id="pEnter" title="E">Entering</button>
+    <button id="pBeside" title="B">Beside</button>
+    <button id="pPast" title="G">Past</button>
+    <button id="pSkew" title="V: arrive skewed and off-centre">Skewed</button>
+    <span class="sep"></span>
+    <select id="speed" title="X cycles"><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option></select>
+    <span class="sep"></span>
+    <span class="keyhint" id="keyHint"><kbd>W</kbd>/<kbd>S</kbd> drive, reverse &middot; <kbd>A</kbd>/<kbd>D</kbd> steer &middot; <kbd>Space</kbd> brake &middot; <kbd>C</kbd> centre wheel</span>
+    <a class="drv" href="index.html?demo&amp;lab" title="The demo layout: the driver's seat with the parking screen">Driver's seat view</a>
+    <span class="carname" id="carName"></span>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="screen" id="screen">
+    <!-- a collision (Manual): a red edge pulses around the display, which says so -->
+    <!-- empty until there is a collision: a live region that always said "Collision" would be
+         read out on page load -->
+    <div class="dcontact" id="dContact" role="status" aria-live="polite"></div>
+    <div class="view main" id="vCam">
+      <canvas id="cvCam" aria-label="Dashboard camera image with the planned path"></canvas>
+      <div class="vlabel" id="camLabel">Rear camera, mirrored</div>
+      <!-- Camera direction and proximity, shown only over the front or rear camera image. -->
+      <div class="camdir" id="camDir" role="img" aria-label="Rear camera" title="Rear camera">
+        <svg viewBox="0 0 40 60" aria-hidden="true">
+          <path class="cone f" d="M20 17L5 1.5Q20 -2.5 35 1.5Z"/>
+          <path class="cone r" d="M20 43L5 58.5Q20 62.5 35 58.5Z"/>
+          <path class="cone s" d="M11 25L-1.5 15Q-4 26 -1.5 37Z"/>
+          <path class="cone s" d="M29 25L41.5 15Q44 26 41.5 37Z"/>
+          <rect class="body" x="11" y="14" width="18" height="32" rx="6.5"/>
+          <path class="glass" d="M13.6 21.5Q20 19 26.4 21.5L25.4 26H14.6Z"/>
+          <path class="glass" d="M14.6 38H25.4L26.2 41.2Q20 43 13.8 41.2Z"/>
+          <circle class="lens f" cx="20" cy="15" r="2.1"/>
+          <circle class="lens r" cx="20" cy="45" r="2.1"/>
+          <!-- proximity: eight zones round the car (front, corners, sides, rear), coloured by how
+               close the nearest car or post is (renderProx) -->
+          <g class="prox" id="prox">
+            <path data-z="0" d="M14.5 10.2Q20 8.8 25.5 10.2"/>
+            <path data-z="1" d="M28.2 10.6Q32.6 11.6 32.8 16.4"/>
+            <path data-z="2" d="M33.6 20V40"/>
+            <path data-z="3" d="M32.8 43.6Q32.6 48.4 28.2 49.4"/>
+            <path data-z="4" d="M25.5 49.8Q20 51.2 14.5 49.8"/>
+            <path data-z="5" d="M11.8 49.4Q7.4 48.4 7.2 43.6"/>
+            <path data-z="6" d="M6.4 40V20"/>
+            <path data-z="7" d="M7.2 16.4Q7.4 11.6 11.8 10.6"/>
+          </g>
+        </svg>
+      </div>
+      <div class="hud">
+        <div class="alert" id="alert"></div>
+        <svg class="wheel" viewBox="-72 -72 144 144" aria-label="steering wheel">
+          <circle r="70" fill="rgba(8,12,18,.62)"/>
+          <circle r="57" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="5"/>
+          <circle r="64" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="4"/>
+          <path id="arcT1" fill="none" stroke="#4ade80" stroke-width="5" stroke-dasharray="4 3"/>
+          <path id="arcT2" fill="none" stroke="#4ade80" stroke-width="4" stroke-dasharray="4 3"/>
+          <path id="arcC1" fill="none" stroke="#fbbf24" stroke-width="3"/>
+          <path id="arcC2" fill="none" stroke="#fb923c" stroke-width="3"/>
+          <g id="wheelRot">
+            <circle r="44" fill="none" stroke="#e5e7eb" stroke-width="7"/>
+            <path d="M-44,4 L-12,2 M44,4 L12,2 M0,12 L0,44" stroke="#e5e7eb" stroke-width="6" stroke-linecap="round"/>
+            <rect x="-3" y="-50" width="6" height="12" rx="2" fill="#f59e0b"/>
+          </g>
+          <circle r="14" fill="#0b1220" stroke="#e5e7eb" stroke-width="2"/>
+          <text id="wheelTurns" y="4" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">0</text>
+        </svg>
+        <div class="dist">
+          <span class="gear" id="hudGear">P</span>
+          <div class="big" id="hudDist">--</div>
+          <div class="bar2"><i id="hudBar"></i></div>
+          <div class="sub" id="hudSub"></div>
+        </div>
+        <div class="rating" id="rating"></div>
+        <div class="depthbar" id="depthBar">Depth (assumed given)<i></i><span style="float:left">0 m</span><span style="float:right">15 m</span>&nbsp;</div>
+        <div class="banner" id="banner"></div>
+      </div>
+    </div>
+    <aside class="queue" id="queue">
+      <div class="qhead">
+        <span class="qgears" id="qGears" aria-label="gear"><b data-g="P">P</b><b data-g="R">R</b><b data-g="N">N</b><b data-g="D">D</b></span>
+        <span class="qdots" id="qDots" aria-label="steps"></span>
+        <span class="qspeed"><b id="qSpeed">0</b> km/h</span>
+      </div>
+      <div class="qnow" id="qNow">
+        <!-- the task now, as one large symbol: the live wheel with a turning arrow around it, or
+             an arrow to drive forward or reverse, a stop sign, a tick -->
+        <div class="qicon" id="qIcon">
+          <svg class="qnw" viewBox="-62 -62 124 124" aria-hidden="true">
+            <g id="qwRot" class="qnw-rot">
+              <circle r="31" class="qnw-rim"/>
+              <path d="M-31,0 L-9,0 M31,0 L9,0 M0,9 L0,31" class="qnw-spoke"/>
+              <rect x="-2.5" y="-36" width="5" height="9" rx="2" class="qnw-mark"/>
+            </g>
+            <circle r="9" class="qnw-hub"/>
+          </svg>
+          <svg class="qbig" viewBox="0 0 48 48" aria-hidden="true"><path id="qBigPath" d=""/></svg>
+        </div>
+        <div class="qtitle" id="qTitle"></div>
+        <div class="qamt" id="qAmt"><b id="qDistNow"></b><i id="qDistOf"></i></div>
+        <span class="qprog" id="qProgWrap"><i id="qProg"></i></span>
+        <div class="qsub" id="qSub"></div>
+      </div>
+      <!-- the tasks after this one, one tile each (a turn of the wheel, a drive), left to right in
+           the colours of their steps; more than fit run off the right edge -->
+      <div class="qnext" id="qNext"><span class="qnl">Next</span><ol class="qchips" id="qChips" aria-label="next tasks"></ol></div>
+      <div class="qscan" id="qScan">
+        <canvas id="cvScan" aria-label="What the camera sees from above"></canvas>
+        <div class="qcap" id="qCap">What the camera sees from above: <b class="y">painted lines</b>, <b class="r">raised objects</b>, <b class="c">space found</b></div>
+      </div>
+    </aside>
+    </div>
+    <div class="thumbs lab-only">
+      <div class="view" id="vTop"><canvas id="cvTop" aria-label="Top view of the scene"></canvas><div class="vlabel">Top</div></div>
+      <div class="view" id="vSide"><canvas id="cvSide" aria-label="Fixed side view"></canvas><canvas id="cvVision" class="vision" aria-label="What the detector sees"></canvas><div class="vlabel" id="sideLabel">Side (fixed)</div></div>
+      <div class="view" id="vFront"><canvas id="cvFront" aria-label="Front camera image"></canvas><div class="vlabel">Front camera</div></div>
+      <div class="view" id="vOrbit"><canvas id="cvOrbit" aria-label="Free 3D view"></canvas><div class="vlabel">3D (drag)</div></div>
+    </div>
+  </div>
+
+  <div class="below lab-only">
+    <div class="card2">
+      <h3>Instruction chain</h3>
+      <div class="meta" id="planMeta"></div>
+      <div class="meta" id="perMeta"></div>
+      <ol class="steps" id="stepList"></ol>
+      <div class="foot"><button id="copy">Copy instructions</button><button id="copyJson">Copy JSON</button></div>
+    </div>
+    <div class="card2">
+      <h3>Setup</h3>
+      <div class="rows">
+        <label for="carSel">Car</label><span><select id="carSel"></select></span>
+        <span class="grpPerp" id="grpPerp" style="display:contents">
+          <label for="target">Free bay</label><span><input type="range" id="target" min="0" max="10" step="1" value="5"><span class="val" id="targetV"></span></span>
+          <label for="bayW">Bay width</label><span><input type="range" id="bayW" min="2.3" max="3.0" step="0.05" value="2.5"><span class="val" id="bayWV"></span></span>
+        </span>
+        <span id="grpPar" style="display:none">
+          <label for="gapX">Gap position</label><span><input type="range" id="gapX" min="-20" max="25" step="0.5" value="0"><span class="val" id="gapXV"></span></span>
+          <label for="gap">Gap length</label><span><input type="range" id="gap" min="5.6" max="9.0" step="0.05" value="6.6"><span class="val" id="gapV"></span></span>
+        </span>
+        <label for="startRel">Start along lane</label><span><input type="range" id="startRel" min="-40" max="20" step="0.5" value="5"><span class="val" id="startRelV"></span></span>
+        <label for="startLat">Lane offset</label><span><input type="range" id="startLat" min="-1.5" max="1.5" step="0.1" value="0"><span class="val" id="startLatV"></span></span>
+        <label for="startHead">Start heading</label><span><input type="range" id="startHead" min="-15" max="15" step="1" value="0"><span class="val" id="startHeadV"></span></span>
+        <label title="Error of the auto driver when setting the wheel (fraction of full lock); the stop error is the same fraction of 1 m" for="noise">Driver error</label><span><input type="range" id="noise" min="0" max="0.15" step="0.01" value="0"><span class="val" id="noiseV">0%</span></span>
+        <label>Rear camera</label><span><label class="ck"><input type="checkbox" id="mirror" checked> mirrored</label> <label class="ck"><input type="checkbox" id="depth"> depth view</label> <label class="ck"><input type="checkbox" id="follow"> 3D follows car</label></span>
+        <label title="The pitch the camera detector assumes, against the true mount (the scene is always rendered with the true one)" for="mountErr">Camera pitch</label><span><select id="mountErr">
+          <option value="0">assumed as mounted</option><option value="0.5">assumed 0.5 deg too steep</option><option value="-0.5">assumed 0.5 deg too flat</option><option value="1">assumed 1 deg too steep</option><option value="2">assumed 2 deg too steep</option>
+          <option value="-2">assumed 2 deg too flat</option><option value="3">assumed 3 deg too steep</option><option value="-3">assumed 3 deg too flat</option></select></span>
+        <label title="Who says where the free space is: the selected sensor searches for it, or another system reports it roughly (within about half a metre) and the sensor measures it" for="find">Free space</label><span><select id="find">
+          <option value="sensors">found by the sensor</option><option value="reported">reported, the sensor measures it</option></select>
+          <label class="ck" title="Bays: while parking, the rear camera keeps measuring the bay's lines from closer and closer, and the plan follows"><input type="checkbox" id="refine" checked> camera refines while parking</label></span>
+      </div>
+      <p class="muted small">Top view: click a bay or the kerb to set the target, click the lane to set the start.</p>
+    </div>
+    <div class="card2 keys">
+      <h3>Keyboard</h3>
+      <b>You drive (default; <kbd>M</kbd> switches to the auto demo)</b>
+      Drive along the street. When the rear camera finds a free space, the camera view says how far to keep driving
+      forward and a green stop line appears in the scene; stop there and the helpers fade in.
+      If your wheel is off the instruction while you drive, the stop point and the next steps adjust live.<br>
+      <kbd>W</kbd>/<kbd>&uarr;</kbd> forward, <kbd>S</kbd>/<kbd>&darr;</kbd> reverse (when stopped and no space is known yet, the first <kbd>S</kbd> scans the rear camera), <kbd>Space</kbd> brake.<br>
+      <kbd>A</kbd>/<kbd>&larr;</kbd>, <kbd>D</kbd>/<kbd>&rarr;</kbd> turn the wheel, also while driving. It stays where you leave it; slow at first, faster while held, <kbd>Shift</kbd> doubles.
+      While parking it stops at the instructed angle (release and press again to turn past). Light grey dashed lines show where the car goes with the wheel as it is.<br>
+      <kbd>C</kbd> centres the wheel.
+      <b>Simulation</b>
+      <kbd>Space</kbd> play / pause, <kbd>R</kbd> reset, <kbd>N</kbd> new car and start, <kbd>X</kbd> speed,
+      <kbd>1</kbd>/<kbd>2</kbd> scenario, <kbd>[</kbd>/<kbd>]</kbd> move the target slot,
+      <kbd>E</kbd>/<kbd>B</kbd>/<kbd>G</kbd> start entering, beside, past, <kbd>-</kbd>/<kbd>=</kbd> start &plusmn;1 m (with <kbd>Shift</kbd> 5 m),
+      <kbd>I</kbd> mirror, <kbd>K</kbd> depth, <kbd>F</kbd> follow.
+    </div>
+  </div>
+
+  <details class="howto lab-only">
+    <summary>How it works</summary>
+    <div class="snotes">
+      <div class="n">
+        <h4>What is simulated</h4>
+        You drive along the street. Once the open side of a free space (its two corners facing the lane) and its
+        middle are in the rear camera, within 14 m, a notification says a space was found. If a better place to
+        start lies ahead, the camera view says how far to keep driving forward and a green stop line appears in the
+        scene; otherwise it says to stop. When the car stands still, the chain of steps is planned and the helpers
+        fade in. The space is found by the sensor chosen in the toolbar (<kbd>P</kbd> cycles): <b>camera</b> (default,
+        classic computer vision on the rear image: a bird's-eye projection through the calibrated lens, painted lines,
+        and a two-frame ground-consistency test that marks everything standing above the road), <b>ultrasonic</b>
+        (four parking sensors in each bumper plus two side-looking ones at the rear corners that measure a space while
+        you drive past it; while parking, an echo much closer than expected stops the car and the plan is made again),
+        <b>camera + ultrasonic</b> (both combined), <b>depth camera</b>
+        (a depth image from the same mount: obstacles are points more than 8 cm above the ground), or <b>exact</b>
+        (the simulator's geometry). Setup "Free space": the sensor searches for the space, or another system reports
+        roughly where it is (within about 0.6 m, the pink dot in the tile) and the sensor only measures it. With
+        "camera refines while parking" (bays), the camera keeps measuring the bay's lines while you reverse, trusting
+        the close views most; the white outline in the camera view (where the car will stand) moves with it, the
+        stop point moves along the step being driven, and the rest of the plan follows. The planner only knows what
+        was perceived; collisions are checked against the real scene. The small tile under the top view shows what the detector sees, with the space it found (cyan) and the
+        true one (dashed). Back in or nose in (toolbar; nose in plans on the simulator's slot once the sensor has found it). One step: with the car
+        stopped, set the wheel, then drive or reverse a given distance and stop. The coloured bands show where the
+        leading bumper will travel, green for the current step, turning through teal to blue for the last step. The light grey dashed lines show where the car goes, forwards and backwards, if the wheel stays
+        where it is now; they turn mint green in the driving direction once the wheel matches the instruction.
+      </div>
+      <div class="n">
+        <h4>Planner (model-based, no learning)</h4>
+        Fewest steps first. A breadth-first search over full-lock or straight moves is closed with exact analytic
+        completions (arc-then-straight, straight-then-arc, two-turn full-lock S curve); tight slots fall back to
+        planning the exit shuffle and driving it backwards. A straight move to a better start point can come first.
+        Among plans with as many steps, the one with more clearance wins, then fewer gear changes, then less turning
+        of the wheel and no very short steps. Collision margin 0.15 m (8 cm as a last resort from a pinched pose).
+        Parking is done when the steps are finished and the car is comfortably in the slot (within 25 cm sideways,
+        50 cm lengthwise, 5 deg), or earlier once it is well centred (12 cm, 25 cm, 2.5 deg). The car is a
+        parameter: any wheelbase, overhangs, width, turning circle and camera mount work, including the camper van.
+      </div>
+      <div class="n">
+        <h4>Live adjustment, not replanning</h4>
+        When your wheel is not where the instruction says (or the car drifts more than 15 cm off the track), the
+        system keeps your wheel and moves the stop point along the arc you are actually driving, then re-closes the
+        rest with a short exact completion. This takes a few milliseconds, so it runs while you move; a full plan
+        (tens to a few hundred ms) is made only when no adjustment exists. Stopping a little short or long is
+        absorbed the same way when you start the next step.
+      </div>
+      <div class="n">
+        <h4>Rating</h4>
+        Five stars minus: 1 or 2 for being more than 12 or 22 cm off centre, 1 or 2 for more than 2 or 4 deg skew,
+        1 for more than 30 cm too far forward or back, 1 or 2 for 3 or 6 moves more than the first plan, and 1 per
+        contact (at most 2).
+      </div>
+      <div class="n">
+        <h4>Overlay calibration</h4>
+        The bands, arrows and dashed lines lie on the ground plane in the 3D scene and are drawn by the same
+        camera model as the image (pose, field of view, lens distortion, mirror), so they line up with the asphalt
+        by construction. Arrows sit at fixed arc lengths (every 0.8 m) from the start of their step, so they stay put
+        on the ground as the car drives over them.
+      </div>
+      <div class="n">
+        <h4>This run's car</h4>
+        <table id="carTable"></table>
+        Dimensions are nominal values for real models, recalled from manufacturer data and not archived in
+        <code>sources/</code>. Paint colours are drawn with weights resembling a European car park; neighbouring
+        parked cars never share a colour family, so the free space is easy to place across the views.
+      </div>
+      <div class="n">
+        <h4>Closed-loop check</h4>
+        Run from this folder, with Node and no packages: <code>node test_parkcore.js</code> drives random
+        starts per scenario with and without driver error and checks the start point predicted for a car
+        entering the street. <code>test_nose.js</code> checks both ways in for every car,
+        <code>test_adapt.js</code> the live adjustment, and <code>test_perceive.js</code> the side sensor
+        against the scene.
+      </div>
+    </div>
+  </details>
+</div>
+<div id="demo" class="demo-only">
+  <canvas id="cvDrive" aria-label="Driver's seat view of the simulation"></canvas>
+  <div class="pip" id="pip"><canvas id="cvPip" aria-label="Overhead view of the car and the parking space"></canvas>
+    <!-- the whole view enlarges it; a real button, so the hide button above it is not nested
+         inside another control (screen readers list them side by side) -->
+    <button type="button" class="pipzoom" id="pipZoom" title="Enlarge the overhead view" aria-label="Enlarge the overhead view"></button>
+    <button type="button" class="pipx" id="pipX" title="Hide the overhead view" aria-label="Hide the overhead view"><svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+  <button class="pipbtn" id="pipBtn" title="Show the overhead view" aria-label="Show the overhead view"><svg viewBox="0 0 24 24"><path d="M2.5 9.5c3.2-.9 6.3.7 8.6 4.1L12 15l.9-1.4c2.3-3.4 5.4-5 8.6-4.1"/><path d="M12 15v1.2"/></svg></button>
+  <div class="dveil" id="dVeil" aria-hidden="true"><i></i></div>
+  <div class="exscan ex-only" id="exScan"><canvas id="cvExScan" aria-label="The sensor's view"></canvas><div class="excap" id="exCap"></div></div>
+  <div class="exhint ex-only">Drag to turn the view, scroll to zoom</div>
+  <div class="dbar" role="toolbar" aria-label="Demo controls">
+    <div class="sw" role="radiogroup" aria-label="Who drives"><i class="thumb"></i>
+      <button id="dAuto" class="on" role="radio" title="The simulated driver follows the instructions">
+        <svg viewBox="0 0 24 24"><path d="M4.5 16.5h15M6 16.5l1.7-5a2 2 0 0 1 1.9-1.4h4.8a2 2 0 0 1 1.9 1.4l1.7 5"/><path d="M6.5 16.5v2M17.5 16.5v2"/><path d="M12 3.5v3M8.3 5l1.2 1.8M15.7 5l-1.2 1.8"/></svg><span>Autoplay</span></button>
+      <button id="dSelf" role="radio" title="Manual: W/S or arrows drive, A/D steer (any of them takes over from autoplay)">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.3"/><path d="M3.7 11.2l6.1.5M20.3 11.2l-6.1.5M12 14.3v6.2"/></svg><span>Manual</span></button>
+    </div>
+    <div class="sw where-seg" role="radiogroup" aria-label="How to park"><i class="thumb"></i>
+      <button data-where="kerb" role="radio" title="Street, nose to tail along the kerb (reversing in)">
+        <svg viewBox="0 0 24 24"><path d="M2.5 7h19"/><rect x="3" y="9" width="6.5" height="3.6" rx="1.1"/><rect x="14.5" y="9" width="6.5" height="3.6" rx="1.1"/><path d="M2.5 15h19" stroke-dasharray="1 0"/><path d="M2.5 19h3M8.5 19h3M14.5 19h3M20.5 19h1"/></svg><span>sideways</span></button>
+      <button data-where="bay-nose" role="radio" title="Parking lot: drive forward into the bay">
+        <svg viewBox="0 0 24 24"><path d="M4 3.5v17M20 3.5v17"/><rect x="8" y="9" width="8" height="11" rx="2.3"/><path d="M12 7V2.5M9.7 4.7L12 2.4l2.3 2.3"/></svg><span>nose in</span></button>
+      <button data-where="bay-back" role="radio" title="Parking lot: reverse into the bay, so you drive out nose first">
+        <svg viewBox="0 0 24 24"><path d="M4 3.5v17M20 3.5v17"/><rect x="8" y="4" width="8" height="11" rx="2.3"/><path d="M12 17v4.5M9.7 19.3l2.3 2.3 2.3-2.3"/></svg><span>nose out</span></button>
+    </div>
+    <div class="sw ex-only" role="radiogroup" aria-label="Where"><i class="thumb"></i>
+      <button data-scen="perpendicular" role="radio" title="Parking lot, side by side">
+        <svg viewBox="0 0 24 24"><path d="M3.5 4v10M9.2 4v10M14.8 4v10M20.5 4v10M3.5 4h17"/><rect x="10.7" y="6.5" width="2.6" height="5" rx=".8"/><path d="M3.5 19h17" stroke-dasharray="2.5 2.3"/></svg><span>Bays</span></button>
+      <button data-scen="parallel" role="radio" title="Street, nose to tail along the kerb">
+        <svg viewBox="0 0 24 24"><path d="M2.5 7h19"/><rect x="3" y="9" width="6.5" height="3.6" rx="1.1"/><rect x="14.5" y="9" width="6.5" height="3.6" rx="1.1"/><path d="M2.5 15h19" stroke-dasharray="1 0"/><path d="M2.5 19h3M8.5 19h3M14.5 19h3M20.5 19h1"/></svg><span>Kerbside</span></button>
+    </div>
+    <div class="sw ex-only" role="radiogroup" aria-label="Sensor"><i class="thumb"></i>
+      <button data-sense="camera" role="radio" title="Classic computer vision on the rear camera image"><span>Camera</span></button>
+      <button data-sense="depth" role="radio" title="A depth camera at the same mount"><span>Depth camera</span></button>
+      <button data-sense="lidar" role="radio" title="A scanning LiDAR at the same mount"><span>LiDAR</span></button>
+    </div>
+    <button id="dReset" class="round" title="Start again (R)" aria-label="Start again"><svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.3v4.4h-4.4"/></svg></button>
+    <div class="fast" role="group" aria-label="Playback speed"><button id="dFast2" data-fast="2" title="Play 2x faster" aria-label="Play 2x faster" aria-pressed="false">2x</button><button id="dFast4" data-fast="4" title="Play 4x faster" aria-label="Play 4x faster" aria-pressed="false">4x</button></div>
+    <a id="dLab" class="link" href="index.html?workbench" hidden>Workbench</a>
+  </div>
+  <!-- driving controls; each carries its key as a keycap -->
+  <div class="dpad" id="dPad" aria-label="Driving controls">
+    <button data-k="a" class="steer" title="Turn the wheel left (A)"><svg viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></svg><kbd>A</kbd></button>
+    <button data-k="d" class="steer" title="Turn the wheel right (D)"><svg viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></svg><kbd>D</kbd></button>
+    <button id="dPadReset" class="again" title="Start again (R)" aria-label="Start again"><svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.3v4.4h-4.4"/></svg><kbd>R</kbd></button>
+    <button data-k="s" class="pedal rev" title="Reverse (S)"><i></i><i></i><i></i><b>R</b><kbd>S</kbd></button>
+    <button data-k="w" class="pedal gas" title="Drive forward (W)"><i></i><i></i><i></i><i></i><b>D</b><kbd>W</kbd></button>
+  </div>
+</div>
+<script>
+  // Readable error if three.js cannot load (no network) or WebGL is unavailable. The demo's
+  // scripts are deferred (below), so this handler is in place before any of them run.
+  window.addEventListener('error', e => {
+    const boot = document.getElementById('boot'); if (boot) boot.classList.add('done');   // the error, not the cover
+    const el = document.getElementById('err'); if (!el) return;
+    el.style.display = 'block';
+    // The common failure is a missing model file (a copy of the folder without parkcore.js or
+    // perceive.js), which would otherwise surface as a confusing TypeError from app.js.
+    el.textContent = window.ParkCore && window.Perceive
+      ? 'Simulation error: ' + (e.message || e) + '. three.js loads from cdn.jsdelivr.net, so an internet connection is needed.'
+      : 'The model files did not load. Keep parkcore.js and perceive.js next to index.html.';
+  });
+  window.addEventListener('DOMContentLoaded', () => {
+    if (window.ParkCore && window.Perceive) return;
+    const boot = document.getElementById('boot'); if (boot) boot.classList.add('done');
+    const el = document.getElementById('err'); el.style.display = 'block';
+    el.textContent = 'The model files did not load. Keep parkcore.js and perceive.js next to index.html.';
+  });
+</script>
+<!-- Deferred, in this order: the loading screen paints before these download, and app.js still
+     finds ParkCore and Perceive ready. app.js reads the DOM, so it waits for the parse either way. -->
+<script src="parkcore.js" defer></script>
+<script src="perceive.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it."
+type: software
+title: "Computer Vision Parking Assistant"
+authors:
+  - family-names: Padilla
+    given-names: Marcel
+date-released: "2026-12-14"
+license: MIT
+url: "https://marcelpadilla.com/computer-vision-parking-assistant/"
+repository-code: "https://github.com/marcelpadilla/computer-vision-parking-assistant"

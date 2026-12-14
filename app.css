@@ -1,0 +1,422 @@
+/* Parking simulation: styles. Page: index.html, code: app.js. */
+  :root{
+    --bg:#0e1116; --panel:#161a22; --panel2:#1c222c; --line:#2a3240;
+    --text:#e8edf5; --muted:#9aa7ba; --accent:#5aa9ff; --accent2:#7ee0a3;
+    --warn:#ffb454; --bad:#ff7b72;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  a{color:var(--accent);text-decoration:none}
+  code{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:12.5px}
+  .muted{color:var(--muted)}
+  #simroot{padding:10px 14px}
+  #simroot{font-size:14px}
+  #simroot .tool{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+  #simroot .tool .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+  #simroot .lbl,#simroot label{color:var(--muted);font-size:12px}
+  #simroot .carname{margin-left:auto;color:var(--muted);font-size:12px}
+  #simroot button,#simroot select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;
+    padding:5px 11px;font-size:13px;cursor:pointer;min-width:0}
+  #simroot button:hover{border-color:var(--accent)}
+  #simroot button.primary{background:#1d4ed8;border-color:#2563eb;min-width:70px}
+  #simroot button.primary.playing{background:#334155;border-color:#475569}
+  #simroot button.on{background:#14532d;border-color:#22c55e}
+  #simroot input[type=range]{width:150px;accent-color:var(--accent);vertical-align:middle}
+  #simroot .val{font-variant-numeric:tabular-nums;color:var(--text);font-size:12px;min-width:52px;display:inline-block;margin-left:6px}
+  #simroot kbd{font:11px/1 ui-monospace,Consolas,monospace;background:#0b1220;border:1px solid #334155;border-bottom-width:2px;
+    border-radius:4px;padding:2px 5px;color:#e2e8f0}
+  #simroot .stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,22%);gap:8px;height:auto}
+  #simroot .thumbs{display:grid;grid-template-rows:repeat(4,minmax(0,1fr));gap:8px;min-height:0}
+  #simroot .view{position:relative;background:#000;border:1px solid var(--line);border-radius:9px;overflow:hidden;min-height:0}
+  #simroot .view canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+  #simroot .view.main{min-height:360px}
+  #simroot .view canvas.vision{display:none;background:#05080d}
+  #simroot .view.vis canvas.vision{display:block}
+  #simroot #vTop canvas{cursor:crosshair}
+  #simroot .vlabel{position:absolute;left:8px;top:6px;font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;
+    color:#fff;background:rgba(10,14,20,.55);padding:2px 7px;border-radius:5px;pointer-events:none}
+  #simroot .hud{position:absolute;inset:0;pointer-events:none}
+  #simroot .phase{font-size:12px;margin-top:4px;color:#fde68a}
+  #simroot .phase.stop{display:inline-block;color:#fff;background:#dc2626;font-weight:700;font-size:13px;padding:1px 8px;border-radius:5px}
+  #simroot .wheel{position:absolute;left:12px;bottom:12px;width:112px;height:112px;border-radius:50%;transition:box-shadow .25s}
+  #simroot .wheel.ok{box-shadow:0 0 0 3px rgba(74,222,128,.85),0 0 18px 4px rgba(74,222,128,.45)}
+  #simroot .wheel.ok #arcT1,#simroot .wheel.ok #arcT2{stroke-dasharray:none;stroke:#86efac}
+  #simroot .wheel.pulse{animation:wheelpulse .45s ease-out}
+  @keyframes wheelpulse{0%{transform:scale(1)}40%{transform:scale(1.1)}100%{transform:scale(1)}}
+  #simroot .phase.ok{display:inline-block;color:#052e16;background:#4ade80;font-weight:700;font-size:13px;padding:1px 8px;border-radius:5px}
+  #simroot .dist{position:absolute;right:12px;bottom:12px;width:170px;background:rgba(8,12,18,.62);backdrop-filter:blur(3px);
+    border-radius:8px;padding:6px 10px}
+  #simroot .dist.idle{opacity:.55}
+  #simroot .dist .big{white-space:nowrap;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+  #simroot .dist .gear{float:right;font-size:20px;font-weight:800;line-height:1.15;padding:0 7px;border-radius:5px;
+    background:#0b1220;border:1px solid #334155}
+  #simroot .dist .bar2{height:6px;border-radius:4px;background:rgba(255,255,255,.15);margin-top:6px;overflow:hidden}
+  #simroot .dist .bar2 i{display:block;height:100%;width:0}
+  #simroot .dist .sub{font-size:11px;color:#cbd5e1;margin-top:4px}
+  #simroot .depthbar{position:absolute;left:50%;transform:translateX(-50%);top:8px;width:180px;font-size:11px;color:#e2e8f0;display:none;
+    background:rgba(8,12,18,.6);padding:5px 8px;border-radius:6px}
+  #simroot .depthbar i{display:block;height:8px;border-radius:3px;margin:3px 0;
+    background:linear-gradient(90deg,#7a0403,#f1601d,#fbb938,#a4fc3c,#28bceb,#4662d7,#30123b)}
+  #simroot .banner{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);font-size:21px;font-weight:700;
+    background:rgba(8,12,18,.72);backdrop-filter:blur(3px);padding:8px 18px;border-radius:12px;border:1px solid rgba(255,255,255,.18);display:none;text-align:center}
+  #simroot .banner.pop{display:block;animation:bannerpop 2.4s ease forwards}
+  @keyframes bannerpop{0%{opacity:0;transform:translate(-50%,-50%) scale(.8)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.04)}
+    20%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%) scale(1)}}
+  #simroot .banner small{display:block;font-size:13px;font-weight:400;color:#cbd5e1;margin-top:3px}
+  #simroot .banner.found{top:30%;border-color:#4ade80;box-shadow:0 0 0 0 rgba(74,222,128,.55);animation:foundpulse 1.3s ease-out infinite}
+  @keyframes foundpulse{0%{box-shadow:0 0 0 0 rgba(74,222,128,.55)}100%{box-shadow:0 0 0 18px rgba(74,222,128,0)}}
+  #simroot .rating{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%) scale(.6);opacity:0;pointer-events:none;
+    background:rgba(8,12,18,.84);border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:14px 26px 16px;text-align:center;
+    transition:opacity .35s,transform .35s cubic-bezier(.2,1.6,.4,1)}
+  #simroot .rating.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  #simroot .rating .stars{white-space:nowrap}
+  #simroot .rating .stars span{display:inline-block;font-size:44px;line-height:1.1;margin:0 2px;color:rgba(255,255,255,.16)}
+  #simroot .rating.show .stars span.on{color:#fbbf24;text-shadow:0 0 14px rgba(251,191,36,.55);animation:starpop .5s both}
+  @keyframes starpop{0%{transform:scale(0) rotate(-60deg)}65%{transform:scale(1.35) rotate(8deg)}100%{transform:scale(1) rotate(0)}}
+  #simroot .rating .rw{font-size:22px;font-weight:700;margin-top:2px}
+  #simroot .rating .rd{font-size:12.5px;color:#cbd5e1;margin-top:4px;line-height:1.45}
+  #simroot .keyhint{color:var(--muted);font-size:12px;white-space:nowrap}
+  #simroot .keyhint kbd{font-size:10.5px;padding:1px 4px}
+  #simroot .below{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
+  #simroot .card2{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+  #simroot .card2 h3{margin:0 0 6px 0;font-size:14px;color:var(--text)}
+  #simroot .card2 .meta{color:var(--muted);font-size:12px;margin-bottom:8px}
+  #simroot .rows{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center}
+  #simroot .rows > span#grpPar{display:contents}
+  #simroot .ck{margin-right:10px;white-space:nowrap}
+  #simroot .small{font-size:12px;margin:8px 0 0 0}
+  #simroot .steps{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto}
+  #simroot .steps li{display:grid;grid-template-columns:8px 1fr auto;gap:0 10px;padding:6px 8px;border-radius:8px;margin:0 0 5px 0;
+    background:var(--panel2);border:1px solid var(--line)}
+  #simroot .steps li .c{border-radius:4px;grid-row:1/3;grid-column:1}
+  #simroot .steps li .t1{font-size:13px;font-weight:600;grid-column:2;grid-row:1}
+  #simroot .steps li .t2{font-size:12.5px;color:#cbd5e1;grid-column:2;grid-row:2}
+  #simroot .steps li .g{grid-row:1/3;grid-column:3;align-self:center;font-weight:800;font-size:15px;color:#cbd5e1}
+  #simroot .steps li.done{opacity:.45}
+  #simroot .steps li.cur{border-color:#4ade80;box-shadow:0 0 0 1px #4ade80 inset}
+  #simroot .steps li.hdr{font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);margin:6px 2px 4px 2px;
+    background:none;border:none;display:block;padding:0}
+  #simroot .foot{display:flex;gap:6px;margin-top:8px}
+  #simroot .foot button{font-size:12px;padding:5px 9px}
+  #simroot .keys{font-size:12.5px;color:#cbd5e1;line-height:1.85}
+  #simroot .keys b{color:var(--text);display:block;margin-top:4px}
+  #simroot .howto{margin-top:12px}
+  #simroot .howto summary{cursor:pointer;color:var(--accent);font-size:13px}
+  #simroot .snotes{margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+  #simroot .snotes .n{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 13px;font-size:13px;color:#cbd5e1}
+  #simroot .snotes .n h4{margin:0 0 5px 0;font-size:13px;color:var(--accent)}
+  #simroot .snotes table{border-collapse:collapse;width:100%;font-size:12.5px;margin:0 0 6px 0}
+  #simroot .snotes td{padding:2px 4px;border-bottom:1px solid var(--line)}
+  #simroot .snotes td:last-child{text-align:right;font-variant-numeric:tabular-nums;color:var(--text)}
+  #simroot .snotes tr:hover td{background:none}
+  #simroot .err{display:none;background:#3b1414;border:1px solid #7f1d1d;color:#fecaca;padding:10px;border-radius:8px;margin-bottom:10px}
+  @media (max-width:1000px){
+    #simroot .stage{grid-template-columns:1fr}
+    #simroot .view.main{aspect-ratio:16/9;min-height:0}
+    #simroot .thumbs{grid-template-rows:none;grid-template-columns:1fr 1fr}
+    #simroot .thumbs .view{aspect-ratio:16/10}
+    #simroot .below{grid-template-columns:1fr}
+  }
+
+/* ===== The parking screen: camera + instruction panel (both layouts) =====
+   Flat, in the manner of a car's centre display: a light panel, one weight of grey, large
+   sentence-case type, colour only where it carries meaning (the steps green to blue, a
+   warning red). */
+#simroot .screen{--ink:#171a20;--ink2:#5c5e62;--ink3:#8e9094;--paper:#f4f4f4;--card:#fff;--rule:#e3e3e3;--blue:#3e6ae1;
+  display:flex;min-height:0;background:var(--paper);border-radius:16px;overflow:hidden;
+  font-family:"Inter","Segoe UI Variable Text","Segoe UI",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+#simroot .screen .view.main{flex:1 1 auto;border:0;border-radius:0;min-width:0;background:#000}
+/* which camera is on the display: a picture instead of the label (the car from above, the view
+   cone at its nose or its tail); the label stays for the lab's views */
+#simroot .camdir{display:none}
+#simroot .screen #camLabel{display:none}
+#simroot .screen .camdir{display:grid;place-items:center;position:absolute;left:8px;top:8px;width:69px;height:93px;border-radius:15px;z-index:2;
+  background:rgba(12,14,17,.62);box-shadow:0 2px 10px rgba(0,0,0,.35);pointer-events:none}
+#simroot .screen .camdir[hidden]{display:none}
+#simroot .camdir svg{width:50px;height:75px;overflow:visible}
+#simroot .camdir .body{fill:#f4f4f4}
+#simroot .camdir .glass{fill:#2b3038}
+#simroot .camdir .cone{fill:#4aa8ff;fill-opacity:.85;opacity:0;transition:opacity .3s}
+#simroot .camdir .lens{fill:#4aa8ff;opacity:0;transition:opacity .3s}
+#simroot .camdir.front .f,#simroot .camdir:not(.front):not(.surround) .r,#simroot .camdir.surround .cone{opacity:1}
+#simroot .camdir.surround .cone{fill-opacity:.6}
+/* proximity round the car icon: green under 1.5 m, amber under 0.9 m, red under 0.45 m, faint
+   when nothing is near (renderProx) */
+#simroot .camdir .prox path{fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-opacity:.12;transition:stroke .15s,stroke-opacity .15s}
+#simroot .camdir .prox path.pg{stroke:#4ade80;stroke-opacity:1}
+#simroot .camdir .prox path.pa{stroke:#f59e0b;stroke-opacity:1}
+#simroot .camdir .prox path.pr{stroke:#ef4444;stroke-opacity:1;stroke-width:3.4}
+#simroot .screen .vlabel{left:12px;top:12px;font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;color:#fff;
+  background:rgba(0,0,0,.45);padding:4px 10px;border-radius:8px}
+#simroot .alert{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:none;font-weight:600;font-size:16px;line-height:1;
+  padding:10px 18px;border-radius:10px;white-space:nowrap;background:#fff;color:var(--ink)}
+#simroot .alert.on{display:block}
+#simroot .alert.stop{background:#fff;color:var(--ink)}
+#simroot .alert.danger{background:#e5484d;color:#fff}
+#simroot .alert.ok{background:#fff;color:#1f7a45}
+#simroot .banner{font-weight:600;font-size:18px;background:#fff;color:var(--ink);backdrop-filter:none;border:0;border-radius:12px;padding:10px 18px}
+#simroot .banner small{color:var(--ink2);font-size:13px}
+#simroot .banner.found{border:0;box-shadow:none;animation:bannerpop 2.4s ease forwards}
+#simroot .rating{background:#fff;color:var(--ink);border:0;border-radius:14px;transition:opacity .3s,transform .3s ease}
+#simroot .rating .stars span{font-size:34px;color:#d6d6d6}
+#simroot .rating.show .stars span.on{color:var(--ink);text-shadow:none;animation:none}
+#simroot .rating .rd{color:var(--ink2)}
+
+/* the instructions, divided from the camera image by a thin black line */
+#simroot .queue{position:relative;flex:0 0 48%;max-width:420px;min-width:250px;display:flex;flex-direction:column;gap:10px;padding:14px 16px;
+  background:var(--paper);color:var(--ink);overflow:hidden;border-left:3px solid #000}
+#simroot .qhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#simroot .qgears{display:flex;gap:10px;font-size:15px;font-weight:600;color:#b9bbbe}
+#simroot .qgears b{font-weight:600;width:14px;text-align:center}
+#simroot .qgears b{transition:color .25s}
+#simroot .qgears b.on{color:var(--ink)}
+#simroot .qspeed{font-size:13px;color:var(--ink2)}
+#simroot .qspeed b{font-size:20px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+/* the step now: one large symbol for the task (the wheel with a turning arrow; an arrow forward
+   or back; stop; a tick), what to do in two words, how much; the drive after a turn, small, below */
+#simroot .qnow{display:grid;grid-template-columns:100px minmax(0,1fr);grid-template-rows:auto auto auto max-content auto;column-gap:16px;row-gap:6px;align-items:center;
+  background:var(--card);border-radius:14px;padding:12px 16px 12px 12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+#simroot .qicon{grid-row:1/3;grid-column:1;width:100px;height:100px;position:relative}
+#simroot .qicon svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#simroot .qtitle{grid-row:1;grid-column:2;align-self:end;font-size:30px;font-weight:700;line-height:1.05;letter-spacing:-.4px;white-space:nowrap;overflow:hidden;min-width:0}
+#simroot .qamt{grid-row:2;grid-column:2;align-self:start;white-space:nowrap;font-variant-numeric:tabular-nums;min-height:34px}
+#simroot .qamt b{font-size:30px;font-weight:700;color:var(--c)}
+#simroot .qamt i{font-style:normal;font-size:18px;font-weight:600;color:var(--ink2)}
+#simroot .qprog{grid-row:3;grid-column:1/3;height:8px;border-radius:4px;background:#ececec;overflow:hidden}
+#simroot .qprog i{display:block;height:100%;width:0;background:var(--c);border-radius:4px;transition:width .2s linear}
+#simroot .qsub{grid-row:4;grid-column:1/3;font-size:14px;color:var(--ink2);line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-width:0}
+#simroot .qsub:empty{display:none}
+#simroot .qnow.nodist .qamt,#simroot .qnow.nodist .qprog{visibility:hidden}
+body:not(.explore) #demo .qnow{flex:1 1 auto;min-height:0;align-content:center;grid-template-columns:116px minmax(0,1fr);column-gap:18px;row-gap:8px;padding:14px 18px 16px 14px;position:relative}
+body:not(.explore) #demo .qicon{width:116px;height:116px}
+body:not(.explore) #demo .qtitle{font-size:33px}
+body:not(.explore) #demo .qamt b{font-size:33px}
+/* what ends the step ("until straight in the space"): the line to read on the driver's screen */
+body:not(.explore) #demo .qsub{font-size:16.5px;font-weight:550;color:var(--ink);line-height:1.25}
+/* the card compact when its content would overflow it (fitCard) */
+#simroot .qnow{overflow:hidden}
+body:not(.explore) #demo .qnow.fit1{grid-template-columns:92px minmax(0,1fr);row-gap:5px;padding-top:10px;padding-bottom:10px}
+body:not(.explore) #demo .qnow.fit1 .qicon{width:92px;height:92px}
+body:not(.explore) #demo .qnow.fit2{grid-template-columns:72px minmax(0,1fr);row-gap:4px;padding-top:8px;padding-bottom:8px}
+body:not(.explore) #demo .qnow.fit2 .qicon{width:72px;height:72px}
+body:not(.explore) #demo .qnow.fit2 .qsub{font-size:14.5px}
+body:not(.explore) #demo .qnow.fit1 .qprog,body:not(.explore) #demo .qnow.fit2 .qprog{margin-top:0}
+body:not(.explore) #demo .qprog{height:10px;border-radius:5px;margin-top:4px}
+#simroot .qnow.done .qprog,#simroot .qnow.done .qamt{display:none}
+/* the live wheel (turn and neutral) or the large symbol (drive, stop, parked) */
+#simroot .qnw-rot{will-change:transform}
+#simroot .qnw-rim{fill:none;stroke:var(--ink);stroke-width:6}
+#simroot .qnw-spoke{stroke:var(--ink);stroke-width:5;stroke-linecap:round;fill:none}
+#simroot .qnw-mark{fill:var(--c)}
+#simroot .qnw-hub{fill:var(--ink)}
+#simroot .qnow.aligned .qnw-rim,#simroot .qnow.aligned .qnw-spoke{stroke:var(--c)}
+#simroot .qnow.aligned .qnw-hub{fill:var(--c)}
+#simroot .qbig{display:none;border-radius:22px;background:var(--c);transition:background-color .3s}
+#simroot .qbig path{fill:none;stroke:#fff;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+#simroot .qnow[data-act=D] .qnw,#simroot .qnow[data-act=R] .qnw,#simroot .qnow[data-act=stop] .qnw,#simroot .qnow[data-act=done] .qnw{display:none}
+#simroot .qnow[data-act=D] .qbig,#simroot .qnow[data-act=R] .qbig,#simroot .qnow[data-act=stop] .qbig,#simroot .qnow[data-act=done] .qbig{display:block}
+/* the drive arrows black, so green on the card means only a task done (the tick) */
+#simroot .qnow[data-act=D] .qbig,#simroot .qnow[data-act=R] .qbig,#simroot .qnow[data-act=stop] .qbig{background:var(--ink)}
+#simroot .qnow.danger .qbig{background:#d9363e}
+#simroot .qnow.stop .qtitle{color:var(--ink)}
+#simroot .qnow.danger .qtitle{color:#d9363e}
+@media (prefers-reduced-motion:reduce){#simroot .qdots i{animation:none!important}}
+/* the steps done (one) and to come, in progress dots and in rows of symbols */
+#simroot .qdots{display:flex;gap:6px;align-items:center}
+#simroot .qdots i{width:8px;height:8px;border-radius:50%;background:#d6d6d6;transition:width .35s cubic-bezier(.3,.1,.2,1),background-color .35s,border-radius .35s;animation:dotin .3s ease-out backwards}
+@keyframes dotin{from{opacity:0;transform:scale(.3)}}
+#simroot .qdots i.d{background:var(--ink3)}
+#simroot .qdots i.n{width:22px;border-radius:4px;background:var(--ink)}
+/* the tasks to come: one tile per task (a turn of the wheel, a drive), tinted in its step's colour
+   (the band on the camera image); a step's turn and drive sit close, steps further apart; the row
+   runs off the right edge, fading */
+#simroot .qnext{display:flex;flex-direction:column;gap:6px;min-width:0;flex:none}
+#simroot .qnext.empty{visibility:hidden}
+#simroot .qnl{font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--ink2)}
+#simroot .qchips{list-style:none;margin:0;padding:0;display:flex;align-items:center;gap:5px;position:relative;overflow:hidden;
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
+#simroot .qc{flex:none;display:flex;align-items:center;gap:5px;height:40px;padding:0 11px 0 8px;border-radius:11px;white-space:nowrap;
+  background:color-mix(in srgb,var(--c) 14%,#fff);color:var(--ink);font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+#simroot .qc.ns{margin-left:12px}
+#simroot .qc:first-child{margin-left:0}
+#simroot .qc svg{width:24px;height:24px;fill:none;stroke:var(--c);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#simroot .qc i{font-style:normal;font-size:12.5px;font-weight:600;color:var(--ink2)}
+#simroot .qc.leave{position:absolute;top:0;margin:0;pointer-events:none}
+/* copies for the takeover (app.js): the task leaving the card, the tile flying up into it */
+#simroot .camghost{position:absolute;pointer-events:none;z-index:1}
+#simroot .qghost{position:absolute!important;flex:none!important;margin:0;pointer-events:none;z-index:2;box-shadow:none!important}
+#simroot .qdone{position:absolute;width:26px;height:26px;border-radius:50%;background:#2f9e5b;display:grid;place-items:center;box-shadow:0 0 0 3px #fff;z-index:3}
+#simroot .qdone svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+/* what the camera detector sees (the lab's search, the second demo) */
+#simroot .qscan{display:none;flex:1 1 auto;min-height:0;flex-direction:column;gap:6px}
+#simroot .qscan canvas{flex:1 1 auto;min-height:0;width:100%;border-radius:10px;background:#05080d;display:block}
+#simroot .qcap{font-size:11.5px;line-height:1.4;color:var(--ink2)}
+.y{color:#c79a00}.r{color:#d9363e}.c{color:#1f8fd6}.g{color:#1f9d55}.w{color:#e8e8e8}.k{color:#8c96a3}.o{color:#ff8a1f}.cy{color:#40d9ff}
+#demo .exscan .y{color:#fde047}#demo .exscan .r{color:#f87171}#demo .exscan .c{color:#38bdf8}#demo .exscan .g{color:#4ade80}
+
+/* ===== Layouts ===== */
+body.demo .lab-only{display:none!important}
+body.lab .demo-only{display:none!important}
+body:not(.explore) .ex-only{display:none!important}
+html:has(body.demo),body.demo{overflow:hidden;height:100%;background:#000}
+body.demo #simroot{padding:0}
+#demo{position:absolute;inset:0;overflow:hidden;background:#000;user-select:none;
+  font-family:"Inter","Segoe UI Variable Text","Segoe UI",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+#demo #cvDrive{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* the screen as drawn on the dashboard display: CSS size 800 x 330 (SCREEN_PX), mapped by app.js */
+#demo .screen{position:absolute;left:0;top:0;width:800px;height:330px;transform-origin:0 0;border-radius:14px;will-change:transform}
+body.demo #simroot .screen .wheel,body.demo #simroot .screen .dist,body.demo #simroot .rating{display:none}
+/* Controls in the manner of a car's quick-control row: one dark glass strip of slide switches
+   (a raised thumb slides to the chosen side, app.js syncThumbs) and a round reset key. */
+#demo .dbar{position:absolute;left:8px;top:8px;max-width:calc(100% - var(--pip-w,0px) - 24px);display:flex;flex-wrap:wrap;gap:4px;align-items:center;z-index:5;
+  padding:3px;border-radius:14px;background:linear-gradient(180deg,rgba(38,41,46,.88),rgba(18,20,23,.9));backdrop-filter:blur(12px) saturate(1.3);
+  -webkit-backdrop-filter:blur(12px) saturate(1.3);border:1px solid rgba(255,255,255,.09);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 30px rgba(0,0,0,.35)}
+#demo button{font:inherit;cursor:pointer;min-width:0;-webkit-tap-highlight-color:transparent}
+#demo .sw{position:relative;display:flex;padding:2px;border-radius:11px;background:rgba(0,0,0,.4);box-shadow:inset 0 1px 3px rgba(0,0,0,.6),inset 0 -1px 0 rgba(255,255,255,.04)}
+#demo .sw .thumb{position:absolute;top:2px;bottom:2px;left:var(--x,2px);width:var(--w,0);border-radius:9px;pointer-events:none;opacity:0;
+  background:linear-gradient(180deg,#50565f,#3a3f46);box-shadow:inset 0 1px 0 rgba(255,255,255,.17),0 2px 7px rgba(0,0,0,.5)}
+#demo .sw .thumb.ready{opacity:1;transition:left .4s cubic-bezier(.3,1.3,.45,1),width .4s cubic-bezier(.3,1.3,.45,1)}
+#demo .sw button{position:relative;z-index:1;display:flex;align-items:center;gap:5px;height:28px;border:0;background:transparent;color:#959ca6;
+  font-size:12px;font-weight:600;letter-spacing:.1px;padding:0 10px 0 8px;border-radius:9px;white-space:nowrap;transition:color .25s}
+#demo .sw button:not(:has(svg)){padding:0 10px}
+#demo .sw button:hover{color:#dde2e8}
+#demo .sw button.on{color:#fff}
+#demo .dbar svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#demo .sw button.on svg{stroke:#7fd1ff}
+/* how to park: the symbol, its name small and light underneath */
+#demo .where-seg button{flex-direction:column;justify-content:center;gap:1px;height:34px;padding:0 9px;min-width:46px}
+#demo .where-seg button svg{width:17px;height:17px}
+#demo .where-seg button span{font-size:9px;font-weight:500;line-height:1;letter-spacing:.2px;color:#7d848e}
+#demo .where-seg button.on span{color:#c9d1da}
+body.flat #demo .where-seg button{height:40px}
+#demo .dbar button:focus-visible{outline:2px solid #7fd1ff;outline-offset:1px}
+/* Manual on (you have the car): its switch glows green */
+#demo .sw:has(#dSelf.on) .thumb{background:linear-gradient(180deg,#25935a,#17693f);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 0 12px 1px rgba(74,222,128,.55)}
+#demo .sw #dSelf.on svg{stroke:#d1fae5}
+#demo .dbar .round{display:grid;place-items:center;width:30px;height:30px;padding:0;border-radius:50%;color:#cfd6de;flex:none;
+  background:linear-gradient(180deg,#454b53,#2c3036);border:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 2px 6px rgba(0,0,0,.45);transition:color .2s,transform .12s}
+#demo .dbar .round:hover{color:#fff}
+/* 2x and 4x: two thin pills of one width, stacked in the height of a round key */
+#demo .dbar .fast{display:flex;flex-direction:column;gap:2px;flex:none}
+#demo .dbar .fast button{width:30px;height:14px;padding:0;border:0;border-radius:7px;font-size:9px;font-weight:700;line-height:14px;letter-spacing:.2px;color:#aab2bc;
+  background:linear-gradient(180deg,#454b53,#2c3036);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 1px 3px rgba(0,0,0,.45);transition:color .2s}
+#demo .dbar .fast button:hover{color:#fff}
+#demo .dbar .fast button.on{color:#7fd1ff;box-shadow:inset 0 1px 0 rgba(127,209,255,.25),0 0 6px rgba(127,209,255,.35)}
+#demo .dbar .fast button:disabled{opacity:.4;cursor:default}
+body.flat #demo .dbar .fast button{width:36px;height:17px;line-height:17px}
+#demo .dbar .round:active{transform:scale(.92)}
+#demo .dbar .round svg{width:15px;height:15px;stroke-width:1.9;transition:transform .3s}
+#demo .dbar .round:active svg{transform:rotate(-50deg)}
+#demo .link{height:28px;line-height:28px;padding:0 10px;border-radius:12px;color:#aab4c0;text-decoration:none;font-size:13px;font-weight:600}
+#demo .link:hover{color:#fff;background:rgba(255,255,255,.06)}
+@media (prefers-reduced-motion:reduce){#demo .sw .thumb.ready{transition:none}}
+/* the overhead view: top right, beside the control bar; app.js placePip keeps it above the display */
+#demo .pip{position:absolute;right:8px;top:8px;width:clamp(200px,28%,400px);aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:#111;
+  box-shadow:0 0 0 1px rgba(255,255,255,.14),0 8px 24px rgba(0,0,0,.45);transform-origin:100% 0;transition:transform .32s cubic-bezier(.3,1.2,.5,1),opacity .25s}
+#demo .pip canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* a click enlarges it (.big, app.js placePip) and shrinks it back; a ring on hover. The click is a
+   real button over the picture (not a role on the box), so the close button is not nested in it. */
+#demo .pip.big{z-index:7}
+#demo .pip::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 2px rgba(127,209,255,0);transition:box-shadow .15s}
+#demo .pip:hover::after,#demo .pip:has(.pipzoom:focus-visible)::after{box-shadow:inset 0 0 0 2px rgba(127,209,255,.95)}
+#demo .pipzoom{position:absolute;inset:0;z-index:1;width:100%;height:100%;padding:0;border:0;border-radius:inherit;
+  background:transparent;cursor:zoom-in;outline:none}
+#demo .pip.big .pipzoom{cursor:zoom-out}
+#demo .pipzoom:focus-visible{outline:2px solid #7fd1ff;outline-offset:-3px}
+/* the overhead view closes into a small round button with a bird (the bird's-eye view) */
+#demo .pip.min{transform:scale(.12);opacity:0;pointer-events:none}
+#demo .pipx{position:absolute;right:6px;top:6px;z-index:2;width:26px;height:26px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;
+  background:rgba(0,0,0,.5);color:#fff;cursor:pointer;transition:background .15s}
+#demo .pipx:hover{background:rgba(0,0,0,.75)}
+#demo .pipx svg,#demo .pipbtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#demo .pipbtn{position:absolute;right:8px;top:8px;width:34px;height:34px;padding:0;border-radius:50%;display:grid;place-items:center;z-index:5;
+  color:#e7ecf1;border:1px solid rgba(255,255,255,.12);background:linear-gradient(180deg,rgba(64,69,77,.92),rgba(34,37,42,.94));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 6px 16px rgba(0,0,0,.45);opacity:0;transform:scale(.6);pointer-events:none;transition:opacity .25s .1s,transform .3s .1s cubic-bezier(.3,1.4,.5,1)}
+#demo .pipbtn svg{width:20px;height:20px;stroke-width:2}
+#demo .pip.min + .pipbtn{opacity:1;transform:none;pointer-events:auto}
+#demo .pipbtn:hover{color:#7fd1ff}
+body.flat #demo .pipbtn,body.explore #demo .pipbtn{display:none}
+/* a collision (Manual): on the dashboard display only. A red edge pulses around it and a red
+   pill in its middle says "Collision" (the view shakes once, app.js shake). */
+/* transparent while there is no contact; its text is added only when a collision happens
+   (renderContact), so the live region has nothing to read out on page load */
+#simroot .screen .dcontact{position:absolute;inset:0;z-index:6;pointer-events:none;opacity:0;transition:opacity .35s;border-radius:inherit;
+  display:grid;place-items:center}
+#simroot .screen .dcontact::before{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 50px 14px rgba(229,72,77,.6),inset 0 0 0 4px rgba(229,72,77,.85)}
+#simroot .screen .dcontact.on{opacity:1;transition-duration:.12s}
+#simroot .screen .dcontact.on::before{animation:contactpulse 1s ease-in-out infinite}
+@keyframes contactpulse{0%,100%{opacity:.5}50%{opacity:1}}
+#simroot .screen .dcontact b{position:relative;padding:10px 26px;border-radius:999px;background:#d9363e;color:#fff;font-size:26px;font-weight:700;
+  letter-spacing:.3px;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+@media (prefers-reduced-motion:reduce){#simroot .screen .dcontact.on::before,#demo .dveil.on i,#simroot .q.fresh,#simroot .wheel.pulse{animation:none}}
+/* switching scene: the view fades to dark while the new street is built, then back */
+#demo .dveil{position:absolute;inset:0;z-index:4;background:#0c0e11;opacity:0;pointer-events:none;transition:opacity .5s ease;display:grid;place-items:center}
+#demo .dveil.on{opacity:1;pointer-events:auto;transition-duration:.28s}
+#demo .dveil i{width:28px;height:28px;border-radius:50%;border:3px solid rgba(255,255,255,.14);border-top-color:rgba(255,255,255,.7);opacity:0;transition:opacity .2s}
+#demo .dveil.on i{opacity:1;transition:opacity .3s .45s;animation:veilspin .9s linear infinite}
+@keyframes veilspin{to{transform:rotate(360deg)}}
+/* keycaps on the driving controls: a light key on the corner of each control */
+#demo .dpad kbd{position:absolute;right:-5px;top:-5px;min-width:20px;height:20px;padding:0 4px;display:grid;place-items:center;pointer-events:none;
+  font:700 11.5px/1 "Inter","Segoe UI",system-ui,sans-serif;color:#1d2024;border-radius:5px;
+  background:linear-gradient(180deg,#f4f5f7,#d5d8dd);box-shadow:inset 0 -2px 0 rgba(0,0,0,.18),0 1px 3px rgba(0,0,0,.5)}
+#demo .dpad button.on kbd{background:#7fd1ff;box-shadow:inset 0 -1px 0 rgba(0,0,0,.2),0 0 0 2px rgba(127,209,255,.35)}
+/* phones and portrait windows: the screen in normal flow, camera over panel */
+body.flat #demo{overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px;background:#121212}
+body.flat #demo #cvDrive{display:none}
+body.flat #demo .screen{position:relative;transform:none!important;width:100%;height:auto;flex:none;flex-direction:column}
+body.flat #demo .screen .view.main{aspect-ratio:16/11;flex:none}
+body.flat #demo .queue{flex:none;max-width:none;min-width:0;border-left:0;border-top:3px solid #000}
+body.flat #demo .pip{display:none}
+body.flat #demo .dbar{position:relative;inset:auto;order:-1;justify-content:center;align-self:center;max-width:100%}
+/* phones: the switches stay finger-sized */
+body.flat #demo .sw button{height:34px;font-size:13px}body.flat #demo .dbar .round{width:36px;height:36px}
+/* driving controls, bottom left: steer left / right, reverse and drive pedals */
+#demo .dpad{display:none;position:absolute;left:16px;bottom:16px;grid-template-columns:56px 56px 40px;grid-template-rows:56px 80px;gap:8px;z-index:6}
+body.manual #demo .dpad{display:grid}
+#demo .dpad button{position:relative;touch-action:none;-webkit-user-select:none;user-select:none;border-radius:50%;padding:0;display:grid;place-items:center;
+  background:linear-gradient(180deg,rgba(64,69,77,.5),rgba(34,37,42,.55));border:1px solid rgba(255,255,255,.14);color:#e6ebf0;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 6px 16px rgba(0,0,0,.3);transition:transform .08s,background .12s,color .12s}
+#demo .dpad button.on{transform:translateY(3px) scale(.92);background:linear-gradient(180deg,rgba(44,48,54,.75),rgba(29,32,36,.8));color:#7fd1ff;box-shadow:inset 0 2px 6px rgba(0,0,0,.7),0 0 0 2px rgba(127,209,255,.5)}
+/* start again, beside the arrows */
+#demo .dpad .again{align-self:center;justify-self:center;width:40px;height:40px}
+#demo .dpad .again svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s}
+#demo .dpad .again:active svg{transform:rotate(-50deg)}
+#demo .dpad .steer svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+/* pedals: rubber pads with ribs, D drive and R reverse */
+#demo .dpad .pedal{position:relative;border-radius:13px 13px 17px 17px;display:flex;flex-direction:column;justify-content:center;gap:5px;
+  background:linear-gradient(180deg,rgba(48,52,58,.55),rgba(23,25,28,.6));border:1px solid rgba(255,255,255,.14)}
+#demo .dpad .pedal i{display:block;width:64%;height:4px;border-radius:2px;background:rgba(12,13,15,.7);box-shadow:0 1px 0 rgba(255,255,255,.1);margin:0 auto}
+#demo .dpad .pedal b{position:absolute;left:0;right:0;bottom:5px;font-size:12.5px;font-weight:700;letter-spacing:.5px}
+#demo .dpad .pedal.gas b{color:#7fd1ff}
+#demo .dpad .pedal.rev b{color:#f5c26b}
+#demo .dpad .rev{margin-top:18px;height:62px}
+body.flat.manual #demo .dpad{position:relative;left:auto;bottom:auto;order:-1;justify-content:center;grid-template-columns:repeat(5,52px);grid-template-rows:56px;padding-top:6px}
+body.flat.manual #demo .dpad .rev{margin-top:0;height:auto}
+#simroot .tool .drv{margin-left:auto;font-size:13px;padding:5px 11px;border-radius:7px;border:1px solid #2563eb;color:#bfdbfe;background:#172554}
+#simroot .tool .drv + .carname{margin-left:10px}
+/* the second demo (?explore): a split view. The free 3D view takes the left, the dashboard
+   (camera and instruction panel) the whole right side behind a divider; the sensor's own
+   view sits at the bottom left. The screen no longer floats over the scene, so nothing of
+   it hangs outside the frame. */
+body.explore #demo{--panel-w:clamp(340px,36%,480px)}
+body.explore #demo .pip{display:none}
+body.explore:not(.flat) #demo #cvDrive{width:calc(100% - var(--panel-w));right:auto}
+body.explore:not(.flat) #demo .screen{left:auto;right:0;top:0;bottom:0;width:var(--panel-w);height:auto;border-radius:0;
+  transform:none!important;flex-direction:column;border-left:2px solid #2b2d31;box-shadow:-14px 0 30px rgba(0,0,0,.28)}
+body.explore #demo .where-seg{display:none}
+/* the camera takes at most half the height (and 360 px), so the queue keeps room on a short frame */
+body.explore:not(.flat) #demo .screen .view.main{flex:none;height:min(360px,50%);min-height:0;aspect-ratio:auto}
+body.explore #demo .screen .queue{max-width:none;min-width:0;flex:1 1 auto;padding:14px 16px;border-left:0;border-top:3px solid #000}
+body.explore #demo .screen .qnext{display:none}
+body.explore:not(.flat) #demo .dbar{max-width:calc(100% - var(--panel-w) - 32px)}
+body.explore #demo .exscan{position:absolute;left:16px;bottom:16px;width:min(300px,24vw);border-radius:12px;overflow:hidden;background:rgba(27,27,29,.9)}
+body.explore #demo .exscan canvas{display:block;width:100%;aspect-ratio:4/5;background:#05080d}
+body.explore #demo .excap{font-size:11.5px;line-height:1.4;color:#c9c9cc;padding:8px 10px}
+body.explore #demo .exhint{position:absolute;left:auto;right:calc(var(--panel-w) + 16px);bottom:16px;transform:none;font-size:12.5px;color:rgba(255,255,255,.7);pointer-events:none}
+body.manual #demo .exhint{display:none}
+body.explore.flat #demo .exscan,body.explore.flat #demo .exhint{display:none}
+body.explore.flat #demo #cvDrive{display:block;position:relative;height:56vw;flex:none}
+/* the loop asleep (tab hidden, demo scrolled away): CSS animations stop as well */
+body.asleep *,body.asleep *::after{animation-play-state:paused!important}
