@@ -23,6 +23,16 @@ html,body{background:#0c0e11}
 #boot .dots i:nth-child(3){animation:bootdot3 1.2s steps(1,end) infinite}
 @keyframes bootdot2{0%{opacity:0}33.33%{opacity:1}100%{opacity:1}}
 @keyframes bootdot3{0%{opacity:0}66.67%{opacity:1}100%{opacity:1}}
+/* what is loading, how far it is and for how long: the bar (a transform) and the seconds (two strips
+   of digits) are both drawn by the compositor, so they keep moving while the page is busy */
+#boot .bw{width:min(420px,76vw);font-size:max(15px,min(2.6vw,19px));text-align:center}
+#boot .boot-bar{width:100%;height:.55em;border-radius:1em;background:#2a2e35;overflow:hidden}
+#boot .boot-bar i{display:block;height:100%;background:linear-gradient(90deg,#7a1f2b,#e8890c);transform:scaleX(.02);transform-origin:0 50%}
+#boot .boot-time{display:flex;justify-content:center;align-items:flex-start;line-height:1.3em;color:#9aa0a8;font-size:.85em}
+#boot .digit{display:block;height:1.3em;overflow:hidden;font-variant-numeric:tabular-nums}
+#boot .digit i{display:block;font-style:normal;white-space:pre;animation:bootdigit 10s steps(10) infinite}
+#boot .digit.tens i{animation-duration:100s}
+@keyframes bootdigit{to{transform:translateY(-13em)}}
 /* Reduced motion (also what Windows reports with animation effects off): the wheel does not turn,
    it breathes (opacity only), and the dots keep stepping, so the screen still reads as loading */
 @keyframes bootpulse{0%,100%{opacity:.45}50%{opacity:1}}
@@ -65,23 +75,53 @@ html,body{background:#0c0e11}
     <rect x="-18.7" y="-14" width="37.4" height="28" rx="8" fill="#1d1e20" stroke="#303236" stroke-width="2"/>
     <path d="M0 -3.1C-.62 -7.4-7.7 -8-7.7 -1.85C-7.7 2.15-1.85 4.62 0 7.08C1.85 4.62 7.7 2.15 7.7 -1.85C7.7 -8 .62 -7.4 0 -3.1Z" transform="translate(0,-1)" fill="#7a1f2b"/>
   </svg>
-  <span>Loading<b class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></b></span>
+  <span><span id="bootWhat">Loading</span><b class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></b></span>
+  <div class="boot-bar" id="bootBar" role="progressbar" aria-label="Loading the demo"><i></i></div>
+  <div class="boot-time" aria-hidden="true"><b class="digit tens"><i>&nbsp;
+1
+2
+3
+4
+5
+6
+7
+8
+9</i></b><b class="digit"><i>0
+1
+2
+3
+4
+5
+6
+7
+8
+9</i></b><span>&nbsp;s &middot; usually 5 to 20 seconds</span></div>
 </div></div>
 <script>
-  // The wheel turns with the loading: two full turns from the first paint to the demo. Each stage
-  // app.js reaches (bootStage) sends the wheel on toward the next stage's mark over about the time
-  // that stage usually takes; arriving early, it carries on from where it is. The turn is a CSS
-  // transition, drawn by the compositor, so it keeps going while the main thread is busy.
+  // The wheel turns and the bar fills with the loading: two full turns from the first paint to the
+  // demo. Each stage app.js reaches (bootStage) sends both on toward that stage's mark; arriving
+  // early, they carry on from where they are, and a slow stage keeps creeping. Both are CSS
+  // transitions, drawn by the compositor, so they keep going while the main thread is busy.
   window.bootStage = (function () {
-    var svg = document.querySelector('#boot svg'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // [where the wheel heads (share of the two turns), over how many seconds]: three.js loading,
-    // the street being built, the shaders compiling, done
-    var plan = [[0.35, 3], [0.6, 1.5], [0.88, 2.5], [1, 0.45]], at = -1;
+    var svg = document.querySelector('#boot svg'), bar = document.querySelector('#bootBar i'),
+        what = document.getElementById('bootWhat'),
+        still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // [where it heads (share of the whole), over how many seconds, what is happening]
+    var plan = [[0.3, 4, 'Step 1 of 3: downloading the simulation'], [0.65, 6, 'Step 2 of 3: building the street'],
+                [0.95, 7, 'Step 3 of 3: preparing the graphics'], [1, 0.3, 'Starting']], at = -1;
     return function (i) {
-      if (!svg || still || i <= at || !plan[i]) return;
+      if (i <= at || !plan[i]) return;
       at = i;
-      svg.style.transition = 'transform ' + plan[i][1] + 's ' + (i === plan.length - 1 ? 'ease-out' : 'linear');
-      svg.style.transform = 'rotate(' + Math.round(720 * plan[i][0]) + 'deg)';
+      var last = i === plan.length - 1, how = last ? 'ease-out' : 'cubic-bezier(.2,.5,.4,1)';
+      if (what) what.textContent = plan[i][2];
+      if (bar) {
+        bar.style.transition = 'transform ' + plan[i][1] + 's ' + how;
+        bar.style.transform = 'scaleX(' + plan[i][0] + ')';
+      }
+      if (svg && !still) {
+        svg.style.transition = 'transform ' + plan[i][1] + 's ' + how;
+        svg.style.transform = 'rotate(' + Math.round(720 * plan[i][0]) + 'deg)';
+      }
     };
   })();
   document.querySelector('#boot svg').getBoundingClientRect();     // the start angle is set, so the first turn animates

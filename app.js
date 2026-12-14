@@ -19,7 +19,10 @@ const { Sky } = await import('three/addons/objects/Sky.js');
 const { mergeGeometries, mergeVertices } = await import('three/addons/utils/BufferGeometryUtils.js');
 const { RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js');
 const bootStage = i => { if (window.bootStage) window.bootStage(i); };   // the loading screen's wheel (index.html)
+// lets the loading screen show its new stage before the next long piece of work
+const painted = () => new Promise(res => { requestAnimationFrame(() => setTimeout(res, 0)); setTimeout(res, 120); });
 bootStage(1);
+await painted();
 
 const PC = window.ParkCore;
 const $ = id => document.getElementById(id);
@@ -5527,6 +5530,7 @@ if (DEMO) {
 }
 else { loadScenario(true); if (UI.manual) preset('enter'); }
 bootStage(2);
+await painted();
 // The first run waits: the car stands still while the loading screen fades and a moment after,
 // then autoplay drives off.
 const startHold = DEMO && S.playing ? { phase: S.phase } : null;
