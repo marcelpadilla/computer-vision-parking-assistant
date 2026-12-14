@@ -131,8 +131,8 @@ function pixelFill(g, n, f) {
 }
 const TEX = {
   // Asphalt, 1 px about 1 cm: fine grain with light and dark stones, a soft mottling (no
-  // round blotches), a few patched repairs and sealed cracks. Mean brightness as before, so
-  // the paint stands out to the camera detector as it did.
+  // round blotches), a few patched repairs and sealed cracks. The mean brightness is kept low
+  // so the paint stands out to the camera detector.
   asphalt: canvasTex(1024, (g, n) => {
     const big = valueNoise(n, 128, texRng), mid = valueNoise(n, 24, texRng);
     pixelFill(g, n, (x, y) => {
@@ -776,11 +776,11 @@ function vanBody(c, parts, col, paintMat) {
 }
 
 // Merge many parked cars into one mesh per material.
-// Parked cars are built from a cache: carParts is slow (lofted bodies, about 40 ms a car), and a
-// switch between bays and kerbside used to rebuild every one of them (1 to 2 s on a laptop).
+// Parked cars are built from a cache: carParts is slow (lofted bodies, about 40 ms a car), too slow to
+// repeat for every car on each switch between bays and kerbside.
 // The cache holds each model's parts in the car's own frame, per variant (rims, interior, plate,
 // roof; 6 per model, picked by the car's position) and per paint finish; the paint colour is
-// applied per car as vertex colour, as before.
+// applied per car as vertex colour.
 const PARTS_CACHE = new Map(), PART_VARIANTS = 4;
 function parkedParts(car, paint, v) {
   const vb = Math.min(PART_VARIANTS - 1, Math.floor(v * PART_VARIANTS));
@@ -887,8 +887,7 @@ function buildParkedMeshes(parked) {
 // Merge the meshes under `root` that share a material (and attributes, shadow flags and
 // userData.cab) into one mesh each, in root's frame. Meshes under a group in `skip`, and meshes
 // marked userData.keep, stay as they are. Each mesh is a draw call, and draw calls, not
-// triangles, were what the ego car cost: about 200 of them, 5 ms of the overhead view on a
-// laptop GPU before merging.
+// triangles, are what make the ego car expensive.
 function mergeStatic(root, skip) {
   root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), groups = new Map();
@@ -1487,7 +1486,7 @@ function buildWorld(sc) {
   }
   contactShadows.add(contactMeshes(sc.parked));
   // Kerbs: granite stones about a metre long, each a slightly different grey, small joints.
-  // (Kerbside, the kerb's top is the brightness step the camera finds; its tone is as before.)
+  // (Kerbside, the kerb's top is the brightness step the camera finds.)
   {
     const stones = [], krng = PC.mulberry32(31);
     for (const c of sc.curbs) {
@@ -1842,7 +1841,7 @@ guideGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(gui
 guideGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(guideMaxQuads * 18), 3));
 // Flat, transparent and double-sided: one pass (forceSinglePass). Otherwise three.js draws such a
 // material twice, back then front, and flips its side with needsUpdate in between, so every
-// frame its shader program is looked up again (measured: 15% of the demo's CPU time).
+// frame its shader program is looked up again.
 const guideMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
 const guideMesh = new THREE.Mesh(guideGeo, guideMat);
 // Amber, the usual colour of rear-camera guide lines, so it does not read as the white or yellow
@@ -3024,7 +3023,7 @@ function rescuePlan() {
 }
 // Kerbside the plan may end anywhere with room at both ends (PC.kerbSlack), which keeps the
 // S-curve in one smooth reverse. A car that ended more than CENTRE_ALONG from the middle of the
-// gap then pulls forward or backs up, wheel straight, to the middle (2026-11-30).
+// gap then pulls forward or backs up, wheel straight, to the middle.
 const CENTRE_ALONG = 0.3;
 function centringStep() {
   const g = WM().goal;
@@ -3550,7 +3549,7 @@ function emptyTrail() {
   return g;
 }
 trail = new THREE.Mesh(emptyTrail(), trailMat); trail.frustumCulled = false; trail.renderOrder = 4; scene.add(trail);
-trail.visible = false;   // (not drawn: the driven path was confusing in the overview)
+trail.visible = false;   // the driven path is not shown
 function updateTrail() {
   if (!trail.visible) return;
   if (!STILL_MOTION.matches) trailMat.uniforms.t.value = performance.now() / 1000;   // with reduced motion the dashes stand still
@@ -4763,8 +4762,8 @@ function topSyncSide(tr, us, state, left) {
       // A bay the camera has swept and judged empty stays empty (the side sensor's beam is wide: in
       // an empty bay it still echoes off the neighbours' corners). Otherwise, passed by the side
       // sensor: a car where it echoed off a nose across the bay's middle, empty where it did not;
-      // not passed yet: the camera's judgement, or the sensor's echoes so far. (An earlier guess
-      // from the floor alone drew cars in empty bays, 2026-11-30.)
+      // not passed yet: the camera's judgement, or the sensor's echoes so far. (The floor
+      // alone is not enough: it shows cars in empty bays.)
       const empty = bayEmpty(a, b);
       const occupied = !empty && (passed ? noseIn(a, b) : noseIn(a, b) || camAt(m) === true);
       if (occupied) {
@@ -4792,7 +4791,7 @@ function topSyncSide(tr, us, state, left) {
     // deeper, from the next car's end or nothing), each end widened by the beam (about 35 cm), a
     // long one split into cars; one still being passed is drawn once 3 m of it echoed (a car, not
     // a post), as a whole car from where it begins. Nothing is drawn ahead of the side sensor:
-    // the camera's guesses there slid along and drew cars in gaps (2026-11-30).
+    // the camera's guesses there are not reliable.
     const inLane = hits.filter(p => p.t > tKerb - 0.3 && p.t < tLane + 0.6), ts = inLane.map(p => p.t).sort((p, q) => p - q);
     const face = ts.length ? ts[Math.floor(0.8 * (ts.length - 1))] : tLane - 0.15;
     const lane = inLane.filter(p => p.t > face - 0.2).sort((a, b) => a.s - b.s);
@@ -4907,7 +4906,7 @@ function camFade() {
 }
 // The overview shows which camera the dashboard is using now: a small blue cone from the car,
 // along the way it looks (rear or front camera, once parking has started). No cone while
-// searching: the mirror camera is not a dashboard camera, and the cone was confusing there.
+// searching: the mirror camera is not a dashboard camera.
 // Only the overview sees it (layer 2); a change of camera fades one cone out and the other in.
 const CONE_LAYER = 2, CONE_LEN = 2.2;
 const camCones = {};
@@ -5011,7 +5010,7 @@ function renderAll() {
       // Into a linear render target like the camera view, then tone-mapped onto the canvas by a
       // copy pass. Rendered straight to the canvas, every material needed a second shader
       // program (tone mapping and colour space differ from a render target's), and three.js
-      // looked each up again at every switch between views (measured: 8 to 15% of the CPU).
+      // looked each up again at every switch between views.
       const draw = () => {
         const rt = v.rt2 || (v.rt2 = makeRT());
         if (rt.width !== w || rt.height !== h) rt.setSize(w, h);
@@ -5333,7 +5332,7 @@ function demoRun(fresh) {
   // space as the car drives past it (sense 'surround', see fuse), then the plan and the guidance.
   // The second demo (?explore) has the rear camera find it: bays with the camera alone; kerbside
   // the camera plus the ultrasonic side sensors, which give the true ends of the gap (the camera
-  // alone parks 5 of 8 kerbside runs).
+  // alone is not precise enough there).
   if (EXPLORE) { UI.known = false; UI.find = 'sensors'; UI.nose = false; UI.sense = UI.exSense === 'camera' && UI.scen === 'parallel' ? 'camultra' : UI.exSense; }
   else { UI.known = false; UI.find = 'sensors'; UI.sense = 'surround'; }
   // Start a few car lengths before the space, autoplay and Manual alike: the sensors judge a
@@ -5529,13 +5528,13 @@ if (DEMO) {
 else { loadScenario(true); if (UI.manual) preset('enter'); }
 bootStage(2);
 // The first run waits: the car stands still while the loading screen fades and a moment after,
-// then autoplay drives off (it used to be metres down the street by the time the view appeared).
+// then autoplay drives off.
 const startHold = DEMO && S.playing ? { phase: S.phase } : null;
 if (startHold) { S.playing = false; syncPlay(); }
 fitStage();
 // The shaders (about 40 programs) are compiled before the first frame, in parallel where the
 // browser can (KHR_parallel_shader_compile). Compiled on first use they block the page's main
-// thread for seconds (2.4 s measured on D3D11), and the demo shares it with the project page.
+// thread for seconds, and the demo shares it with the project page.
 try { await compileScene(DEMO && !EXPLORE ? driverCam : orbitCam); } catch (e) { /* first use compiles them */ }
 booting = false;
 wake();
@@ -5584,5 +5583,5 @@ function still(pos, tgt, w, h, fov) {
   return cv.toDataURL('image/png');
 }
 window.__sim = { TOP, THREE, driverCam, LOOP, still, pip, DEMO, demoRun, demoAuto, takeOver, layoutDemo, EGO: () => EGO, S, UI, scene, tick, senseCamera, senseDepth, PV: window.Perceive, PC, loadScenario, placeEgo, PER, WM, perceiveStep, get SC() { return SC; }, togglePlay, resetRun, fastForward, keys, toggleManual, preset, updateManual, manualReverseKey, slotVisible, onManualStop, rescuePlan,
-  pipCam, SCREEN, stepColor, renderer, guides: () => [overlay, overlayStatic, marker, guideMesh, trail].filter(Boolean), contactShadows, PERF, MAT, renderAll, buildParkedMeshes, parkedParts, PARTS_CACHE };   // the last line: for the figure scripts
+  pipCam, SCREEN, stepColor, renderer, guides: () => [overlay, overlayStatic, marker, guideMesh, trail].filter(Boolean), contactShadows, PERF, MAT, renderAll, buildParkedMeshes, parkedParts, PARTS_CACHE };
 })().catch(e => window.dispatchEvent(new ErrorEvent('error', { message: e && e.message ? e.message : String(e) })));

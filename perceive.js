@@ -1,4 +1,4 @@
-/* perceive.js: perception for parking_helper. Finds the parking space from what the rear
+/* perceive.js: perception for the parking assistant. Finds the parking space from what the rear
  * sensors deliver, instead of reading it from the simulator.
  *
  * Two sensors, both mounted where the rear camera sits:
@@ -157,8 +157,7 @@
     // The direction search counts into a typed array (bins -K..K: |x n_x + y n_y| <= |x| + |y|)
     // and keeps the score, the sum of squared counts, as it fills (a count going from c to c + 1
     // adds 2c + 1). Integers, so the scores are exact: it runs
-    // some 40 directions over every paint point of every frame, and the whole camera tracker
-    // takes about 45 ms a frame on a laptop (72 ms with a Map).
+    // some 40 directions over every paint point of every frame, hence a typed array, not a Map.
     const n = pts.length, X = new Float64Array(n), Y = new Float64Array(n), bins = new Int32Array(n);
     let R = 0;
     for (let i = 0; i < n; i++) { X[i] = pts[i].x; Y[i] = pts[i].y; R = Math.max(R, Math.abs(X[i]) + Math.abs(Y[i])); }
@@ -593,8 +592,7 @@
         if (al >= 0 && al <= 3) {
           const x = (mb + al * mc) / (1 + al);
           nearFit = { x, alpha: al, n, spread };
-          // the fit overshoots by up to half a metre in tests, so it moves the edge by at
-          // most 0.5 m (measured edges were 0.56 to 1.24 m short of the car)
+          // the fit can overshoot, so it moves the edge by at most 0.5 m
           s1 = Math.min(best.hi + 0.5, Math.max(best.hi, x));
         }
       }
@@ -1033,7 +1031,7 @@
     // of the corner, less the beam's turn toward it (the car is rarely square to the row).
     // Each sample past the corner gives ds, and the corner is the median of s - ds. (Taking
     // the last echo as the corner leaving the beam ignored the end face, which stays in view
-    // for another 20 to 30 cm: the gap ends were off by up to 0.33 m, sd 16 cm.) Each
+    // for another 20 to 30 cm.) Each
     // neighbour's own face (its samples 0.3 to 1.5 m further on) is the reference, since
     // parked cars stand at different distances and the car wanders.
     const H = 20 * DEG, tanH = Math.tan(H), dsMax = (y + D) * Math.sin(H);   // the run starts about dsMax past the corner
@@ -1187,8 +1185,8 @@
   //   gives that bay's geometry (bayAt). Kerbside, once: the lane line from paint, the kerb from
   //   the brightness step to the pavement, the gap as the longest free run along the parking
   //   lane bounded by raised evidence, at least a car length + 0.8 m; the first gap is kept
-  //   (later, oblique views of it only add noise). Its ends come out within 5 cm outside to
-  //   0.4 m inside the true gap (30 tests); the side ultrasonic sensor measures them exactly.
+  //   (later, oblique views of it only add noise). Its ends can be up to about 0.4 m off;
+  //   the side ultrasonic sensor measures them exactly.
   // m: the camera's mount { x, y (car frame), H, pitch, vfov (rad), k, aspect, yaw }.
   // ---------------------------------------------------------------------------------
   function mirrorTracker(kind, car, m, o) {
@@ -1271,7 +1269,7 @@
   }
   // The map's cells inside a window of the street frame (s from sA to sB, t from tA to tB):
   // fn(k, s, t) for each. Only the cells of the window's bounding box are visited, not the whole
-  // map (a scan of all of it every metre cost up to 0.1 s).
+  // map (scanning all of it every metre would be too slow).
   function mirrorCells(st, sA, sB, tA, tB, fn) {
     const M = st.M, F = st.F, cs = [[sA, tA], [sB, tA], [sB, tB], [sA, tB]].map(([s, t]) => fromF(F, s, t));
     const i0 = Math.max(0, Math.floor((Math.min(...cs.map(p => p.x)) - M.x0) / 0.05)), i1 = Math.min(M.NX - 1, Math.floor((Math.max(...cs.map(p => p.x)) - M.x0) / 0.05));
@@ -1306,13 +1304,12 @@
       if (s1 - s0 < Math.max(2.1, car.width + 0.35) || s1 - s0 > 4.0) continue;
       // judged only once the camera has swept past it from before it, to 0.5 m past its middle
       // (from beside, at the start, it gets no square views of the floor before the oblique ones;
-      // judged earlier, an occupied bay came out at 0.19 once)
+      // judged earlier, an occupied bay can look free)
       const e = st.Q.region(F, s0 + 0.35, s1 - 0.35, tE - 3.0, tE - 1.0), swept = st.camS0 < s0 - 1.0 && st.camS >= (s0 + s1) / 2 + 0.5;
       bays.push({ s0, s1, raised: e.ratio, seen: e.coverage, free: swept && e.coverage >= 0.3 && e.ratio < 0.2, swept });
     }
     // and clearly less raised evidence than its neighbours seen (under half the lower one; a side
-    // line hidden by a car can leave it only one). In the tests free bays came out at 0.3 to 0.45
-    // of their neighbours, most parked cars above 0.5, a plain black one at 0.44
+    // line hidden by a car can leave it only one)
     for (let i = 0; i < bays.length; i++) {
       const b = bays[i], nb = [bays[i - 1], bays[i + 1]].filter(q => q && q.seen >= 0.3 && (Math.abs(q.s0 - b.s1) < 0.6 || Math.abs(q.s1 - b.s0) < 0.6));
       b.free = b.free && nb.length >= 1 && b.raised < 0.5 * Math.min(...nb.map(q => q.raised));
@@ -1379,7 +1376,7 @@
       // The near end reaches back through up to 2 m of mixed evidence (with free cells among it)
       // to the car behind: the car's own shadow, beside it, moves with the camera, so on the road
       // it does not match between two frames, and as the camera passes from that car into the
-      // gap it leaves mixed evidence there (gaps were missed with it). The far end stays where
+      // gap it leaves mixed evidence there. The far end stays where
       // the free run ends.
       let a = i;
       while (a > 0 && i - a < 20 && (state(along[a - 1]) === 'mixed' || state(along[a - 1]) === 'free')) a--;
@@ -1391,9 +1388,7 @@
     }
     st.view = { kind: 'parallel', F: { ...F }, tLane, tKerb, raised, gap: best };
     if (!best) return { reason: 'looking for a gap' };
-    // the far end 25 cm in: measured, it lies up to 0.2 m inside the car ahead. Measured with the
-    // car's own shadow in view (30 seeds): the near end 5 cm outside to 36 cm inside the gap
-    // (median 17), the far end 4 cm outside to 39 cm inside (median 9)
+    // the far end is moved 25 cm in, since the camera can place it inside the car ahead
     return { det: { ok: true, kind: 'parallel', F: { ...F }, s0: best.lo, s1: best.hi - 0.25, tFront: tLane - 0.05, tKerb, kerbSeen, tGoal: tKerb + 0.3 + car.width / 2,
       tOpp: tLane + 2 * LOT.lane - 0.2, oppSeen: false, camera: 'mirror' } };
   }

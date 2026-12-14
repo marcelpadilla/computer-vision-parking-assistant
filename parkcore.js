@@ -1,4 +1,4 @@
-/* parkcore.js: the model-based instruction layer for parking_helper.
+/* parkcore.js: the model-based instruction layer for the parking assistant.
  *
  * Car model, kinematics, collision checks, a minimum-step planner, the two scenarios and
  * the instruction text. The planner receives slot and obstacle geometry from the caller:
@@ -1060,9 +1060,9 @@
     return sc;
   }
 
-  // Car park aisle and kerbside driving lane widths (m). 7.0 and 3.5 since 2026-11-29 (were 6.0 and
-  // 3.2, the tight end of what car parks and streets have: nose-in bays and kerbside manoeuvres
-  // took a shuffle there). perceive.js LOT holds the same values.
+  // Car park aisle and kerbside driving lane widths (m). Wider than the tightest real
+  // car parks and streets (6.0 and 3.2), where nose-in bays and kerbside manoeuvres need extra
+  // moves. perceive.js LOT holds the same values.
   const AISLE = 7.0, LANE_W = 3.5;
   const NOSE_EXTRA = 2.2;    // extra gap a nose-first kerbside entry needs (the rear wheels cut inside)
   const KERB_OVER = 1.0;     // m a kerbside manoeuvre may reach past the centre line
