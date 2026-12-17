@@ -964,7 +964,7 @@ function buildEgo(c, paint) {
       const rt = makeRT(), spec = MIRROR_SPEC[p.sideMirror > 0 ? 'right' : 'left'];
       const face = new THREE.Mesh(geo, curvedMirrorMat(rt, spec, p.mw / 2));
       face.position.copy(at).add(new THREE.Vector3(-0.0005, 0, 0)); face.userData.keep = true; root.add(face);
-      sideMirrors.push({ face, rt, w: p.mw, h: p.mh, side: p.sideMirror, at, spec });
+      sideMirrors.push({ face, rt, w: p.mw, h: p.mh, side: p.sideMirror, at: 0, spec });
       continue;
     }
     let mat = p.rev ? revMat : p.drl ? drlMat : MAT[p.mat];
@@ -2069,13 +2069,16 @@ function senseCamera(read, front, flip = false) {
     return out;
   });
 }
+// Both readback paths copy into a separate top-down frame before returning.
+// Trackers retain those frames, so only the bottom-up scratch buffer can be shared.
+const cameraPixels = new Uint8Array(SENSE.w * SENSE.h * 4);
 const flipRows = (raw, w, h) => {
   const data = new Uint8ClampedArray(w * h * 4);
   for (let y = 0; y < h; y++) data.set(raw.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);   // rows top-down
   return { w, h, data };
 };
 function readNow(gl, w, h) {
-  const raw = new Uint8Array(w * h * 4);
+  const raw = cameraPixels;
   gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, raw);
   return flipRows(raw, w, h);
 }
@@ -2107,7 +2110,7 @@ function senseCollect() {
   if (gl.clientWaitSync(pd.sync, 0, 0) === gl.TIMEOUT_EXPIRED) return null;
   gl.deleteSync(pd.sync); SENSE_ASYNC.pend = null;
   if (pd.tracker !== (pd.left ? PER.leftTracker : PER.tracker)) return null;
-  const raw = new Uint8Array(pd.w * pd.h * 4);
+  const raw = cameraPixels;
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER, SENSE_ASYNC.buf);
   gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, raw);
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
@@ -2172,6 +2175,24 @@ let noiseRng = PC.mulberry32(7);
 let trail = null;
 const marker = new THREE.Group(); scene.add(marker);   // predicted manoeuvre start
 const keys = new Set();
+// A pedal and a keyboard key can be held together. Release only the input
+// that ended, including when a pointer simply crosses a button.
+const heldInputs = new Map();
+function pressDrive(source, k) {
+  if (heldInputs.has(source)) return;
+  if (k === 's' || k === 'arrowdown') manualReverseKey();
+  heldInputs.set(source, k);
+  keys.add(k); syncPad();
+}
+function releaseDrive(source) {
+  const k = heldInputs.get(source);
+  if (!k) return;
+  heldInputs.delete(source);
+  for (const other of heldInputs.values()) if (other === k) return;
+  keys.delete(k);
+  if (!keys.has('s') && !keys.has('arrowdown')) S.blockReverse = false;
+  syncPad();
+}
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // Step colours: the whole chain from green (the step now) through teal to blue (the last
@@ -2261,6 +2282,9 @@ function loadScenario(resetCamera) {
   if (EGO) {
     // free the old car (the demo loops forever): its geometry and its own materials
     scene.remove(EGO.root);
+    // Disposing the glass material does not release its multisampled render target.
+    if (EGO.cabin && EGO.cabin.mirror) EGO.cabin.mirror.rt.dispose();
+    for (const mirror of EGO.sideMirrors) mirror.rt.dispose();
     const shared = new Set(Object.values(MAT));
     EGO.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && !shared.has(o.material)) o.material.dispose(); });
   }
@@ -5066,7 +5090,7 @@ function frame(t) {
   const dt = Math.min(0.2, Math.max(0, t - last) / 1000); last = t;
   // Simulation time follows wall-clock time even when frames are slow (substeps of at
   // most 25 ms), so a low frame rate makes the motion choppy, not slow.
-  const n = Math.max(1, Math.ceil(dt * Math.max(1, UI.speed) / 0.025));   // (a fast run keeps the 25 ms steps of simulated time)
+  const n = Math.max(1, Math.ceil(dt * (UI.manual ? 1 : Math.max(1, UI.speed)) / 0.025));   // (a fast run keeps the 25 ms steps of simulated time)
   let pt = PERF ? performance.now() : 0, p0 = pt;
   for (let i = 0; i < n; i++) tick(dt / n);
   if (DEMO) demoLoop(dt);
@@ -5233,8 +5257,7 @@ window.addEventListener('keydown', e => {
   // a drive key in autoplay hands the car over where it is (Manual)
   if (DEMO && !UI.manual && TAKE_KEYS.has(k)) takeOver();
   if (UI.manual && DRIVE_KEYS.has(k)) {
-    if ((k === 's' || k === 'arrowdown') && !e.repeat) manualReverseKey();
-    keys.add(k); syncPad(); e.preventDefault();
+    pressDrive(k, k); e.preventDefault();
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     return;
   }
@@ -5274,12 +5297,10 @@ window.addEventListener('keydown', e => {
   e.preventDefault();
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
 });
-window.addEventListener('keyup', e => {
-  const k = e.key.toLowerCase();
-  keys.delete(k); syncPad();
-  if (k === 's' || k === 'arrowdown') S.blockReverse = false;
+window.addEventListener('keyup', e => releaseDrive(e.key.toLowerCase()));
+window.addEventListener('blur', () => {
+  heldInputs.clear(); keys.clear(); S.blockReverse = false; syncPad();
 });
-window.addEventListener('blur', () => { keys.clear(); syncPad(); });
 // The on-screen pedals and arrows press down with the keys too (W/S/A/D or the arrow keys).
 const PAD_ALT = { w: 'arrowup', s: 'arrowdown', a: 'arrowleft', d: 'arrowright' };
 function flashKey(id) {
@@ -5421,9 +5442,13 @@ async function veiled(fn, after) {
   el.classList.add('on');
   await new Promise(res => setTimeout(res, 340));          // the fade, and the switch's slide
   try {
-    while (VEIL.next) { const f = VEIL.next; VEIL.next = null; f(); }
-    try { await compileScene(EXPLORE ? orbitCam : driverCam); } catch (e) { /* compiled on first use */ }
-    await nextFrames(3);
+    // The toolbar stays live during compilation and the first frames. Keep the veil
+    // up until the latest selection has actually been built and drawn.
+    while (VEIL.next) {
+      const f = VEIL.next; VEIL.next = null; f();
+      try { await compileScene(EXPLORE ? orbitCam : driverCam); } catch (e) { /* compiled on first use */ }
+      await nextFrames(3);
+    }
   } finally {
     el.classList.remove('on');
     VEIL.busy = false;
@@ -5474,8 +5499,8 @@ function layoutDemo() {
 if (DEMO) {
   for (const b of document.querySelectorAll('#dPad button[data-k]')) {
     const k = b.dataset.k;
-    const down = e => { e.preventDefault(); if (!UI.manual && !takeOver()) return; if (k === 's') manualReverseKey(); keys.add(k); syncPad(); };
-    const up = () => { keys.delete(k); syncPad(); if (k === 's') S.blockReverse = false; };
+    const down = e => { e.preventDefault(); if (!UI.manual && !takeOver()) return; pressDrive(e.pointerId, k); };
+    const up = e => { if (heldInputs.get(e.pointerId) === k) releaseDrive(e.pointerId); };
     b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
   }
   $('dPadReset').onclick = e => { restartRun(false); e.currentTarget.blur(); };
